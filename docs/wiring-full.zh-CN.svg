@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="942" height="726" viewBox="0 0 942 726">
+<title>RGB 材质接线与 A 还原笔刷</title>
+<defs><pattern id="grid" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#405064"/></pattern></defs>
+<rect width="942" height="726" rx="12" fill="#18212e"/><rect width="942" height="726" rx="12" fill="url(#grid)"/>
+<g font-family="Segoe UI,Microsoft YaHei,Arial,sans-serif" fill="#eef2f8">
+<text x="23" y="37" fill="#bdcfe4" font-size="16" font-weight="600" text-anchor="start">材质图  /  三个 Lerp 串联</text>
+<text x="919" y="37" fill="#bdcfe4" font-size="16" font-weight="400" text-anchor="end">实线表示需要连接的引脚</text>
+<rect x="20" y="92" width="160" height="38" rx="8" fill="#273547" stroke="#5a6a80"/>
+<rect x="31" y="101" width="20" height="20" rx="3" fill="#b09a84" stroke="none"/>
+<text x="61" y="117" fill="#eef2f8" font-size="17" font-weight="400" text-anchor="start">原始底色</text>
+<circle cx="180" cy="111" r="6" fill="#e3edf7" stroke="#17202c" stroke-width="2"/>
+<rect x="20" y="142" width="160" height="38" rx="8" fill="#273547" stroke="#5a6a80"/>
+<rect x="31" y="151" width="20" height="20" rx="3" fill="#7bab49" stroke="none"/>
+<text x="61" y="167" fill="#eef2f8" font-size="17" font-weight="400" text-anchor="start">苔藓</text>
+<circle cx="180" cy="161" r="6" fill="#e3edf7" stroke="#17202c" stroke-width="2"/>
+<rect x="225" y="252" width="130" height="38" rx="8" fill="#273547" stroke="#5a6a80"/>
+<rect x="236" y="261" width="20" height="20" rx="3" fill="#eef5fb" stroke="none"/>
+<text x="266" y="277" fill="#eef2f8" font-size="17" font-weight="400" text-anchor="start">积雪</text>
+<circle cx="355" cy="271" r="6" fill="#e3edf7" stroke="#17202c" stroke-width="2"/>
+<rect x="417" y="362" width="130" height="38" rx="8" fill="#273547" stroke="#5a6a80"/>
+<rect x="428" y="371" width="20" height="20" rx="3" fill="#465978" stroke="none"/>
+<text x="458" y="387" fill="#eef2f8" font-size="17" font-weight="400" text-anchor="start">湿岩</text>
+<circle cx="547" cy="381" r="6" fill="#e3edf7" stroke="#17202c" stroke-width="2"/>
+<rect x="20" y="325" width="160" height="240" rx="8" fill="#273547" stroke="#5a6a80"/>
+<text x="100" y="354" fill="#fff" font-size="16" font-weight="600" text-anchor="middle">MF_SurfaceMask</text>
+<path d="M21 370H179" stroke="#576b81" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<rect x="225" y="61" width="130" height="174" rx="8" fill="#273547" stroke="#5a6a80"/>
+<path d="M226 96h128" stroke="#62758a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="238" y="85" fill="#fff" font-size="18" font-weight="600" text-anchor="start">Lerp</text>
+<text x="340" y="85" fill="#ff8475" font-size="15" font-weight="600" text-anchor="end">01</text>
+<text x="240" y="117" fill="#eef2f8" font-size="18" font-weight="400" text-anchor="start">A</text>
+<text x="240" y="167" fill="#eef2f8" font-size="18" font-weight="400" text-anchor="start">B</text>
+<text x="240" y="217" fill="#ff8475" font-size="18" font-weight="600" text-anchor="start">Alpha</text>
+<path d="M180 161H225" stroke="#dbe4ef" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M180 111H225" stroke="#dbe4ef" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="33" y="411" fill="#bdcfe4" font-size="16" font-weight="400" text-anchor="start">苔藓</text>
+<text x="150" y="411" fill="#ff8475" font-size="18" font-weight="600" text-anchor="start">R</text>
+<path d="M180 405H187 Q206 405 206 386 V230Q206 211 225 211" stroke="#ff8475" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle cx="180" cy="405" r="6" fill="#ff8475" stroke="#17202c" stroke-width="2"/>
+<circle cx="225" cy="211" r="6" fill="#ff8475" stroke="#17202c" stroke-width="2"/>
+<circle cx="225" cy="111" r="6" fill="#e3edf7" stroke="#17202c" stroke-width="2"/>
+<circle cx="225" cy="161" r="6" fill="#e3edf7" stroke="#17202c" stroke-width="2"/>
+<circle cx="355" cy="111" r="6" fill="#e3edf7" stroke="#17202c" stroke-width="2"/>
+<rect x="417" y="171" width="130" height="174" rx="8" fill="#273547" stroke="#5a6a80"/>
+<path d="M418 206h128" stroke="#62758a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="430" y="195" fill="#fff" font-size="18" font-weight="600" text-anchor="start">Lerp</text>
+<text x="532" y="195" fill="#6bdda5" font-size="15" font-weight="600" text-anchor="end">02</text>
+<text x="432" y="227" fill="#eef2f8" font-size="18" font-weight="400" text-anchor="start">A</text>
+<text x="432" y="277" fill="#eef2f8" font-size="18" font-weight="400" text-anchor="start">B</text>
+<text x="432" y="327" fill="#6bdda5" font-size="18" font-weight="600" text-anchor="start">Alpha</text>
+<path d="M355 271H417" stroke="#dbe4ef" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M355 111 C408 111 363 221 417 221" stroke="#dbe4ef" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="33" y="455" fill="#bdcfe4" font-size="16" font-weight="400" text-anchor="start">积雪</text>
+<text x="150" y="455" fill="#6bdda5" font-size="18" font-weight="600" text-anchor="start">G</text>
+<path d="M180 449H379 Q398 449 398 430 V340Q398 321 417 321" stroke="#6bdda5" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle cx="180" cy="449" r="6" fill="#6bdda5" stroke="#17202c" stroke-width="2"/>
+<circle cx="417" cy="321" r="6" fill="#6bdda5" stroke="#17202c" stroke-width="2"/>
+<circle cx="417" cy="221" r="6" fill="#e3edf7" stroke="#17202c" stroke-width="2"/>
+<circle cx="417" cy="271" r="6" fill="#e3edf7" stroke="#17202c" stroke-width="2"/>
+<circle cx="547" cy="221" r="6" fill="#e3edf7" stroke="#17202c" stroke-width="2"/>
+<rect x="609" y="281" width="130" height="174" rx="8" fill="#273547" stroke="#5a6a80"/>
+<path d="M610 316h128" stroke="#62758a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="622" y="305" fill="#fff" font-size="18" font-weight="600" text-anchor="start">Lerp</text>
+<text x="724" y="305" fill="#70b6ff" font-size="15" font-weight="600" text-anchor="end">03</text>
+<text x="624" y="337" fill="#eef2f8" font-size="18" font-weight="400" text-anchor="start">A</text>
+<text x="624" y="387" fill="#eef2f8" font-size="18" font-weight="400" text-anchor="start">B</text>
+<text x="624" y="437" fill="#70b6ff" font-size="18" font-weight="600" text-anchor="start">Alpha</text>
+<path d="M547 381H609" stroke="#dbe4ef" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M547 221 C600 221 555 331 609 331" stroke="#dbe4ef" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="33" y="499" fill="#bdcfe4" font-size="16" font-weight="400" text-anchor="start">湿岩</text>
+<text x="150" y="499" fill="#70b6ff" font-size="18" font-weight="600" text-anchor="start">B</text>
+<path d="M180 493H571 Q590 493 590 474 V450Q590 431 609 431" stroke="#70b6ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle cx="180" cy="493" r="6" fill="#70b6ff" stroke="#17202c" stroke-width="2"/>
+<circle cx="609" cy="431" r="6" fill="#70b6ff" stroke="#17202c" stroke-width="2"/>
+<circle cx="609" cy="331" r="6" fill="#e3edf7" stroke="#17202c" stroke-width="2"/>
+<circle cx="609" cy="381" r="6" fill="#e3edf7" stroke="#17202c" stroke-width="2"/>
+<circle cx="739" cy="331" r="6" fill="#e3edf7" stroke="#17202c" stroke-width="2"/>
+<rect x="787" y="281" width="136" height="81" rx="8" fill="#273547" stroke="#5a6a80"/>
+<text x="801" y="305" fill="#fff" font-size="17" font-weight="600" text-anchor="start">Material</text>
+<path d="M788 315H922" stroke="#63758b" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="801" y="338" fill="#eef2f8" font-size="17" font-weight="400" text-anchor="start">Base Color</text>
+<path d="M739 331H787" stroke="#dbe4ef" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle cx="787" cy="331" r="6" fill="#e3edf7" stroke="#17202c" stroke-width="2"/>
+<text x="33" y="543" fill="#bdcfe4" font-size="16" font-weight="400" text-anchor="start">留空</text>
+<text x="150" y="543" fill="#bdcfe4" font-size="18" font-weight="600" text-anchor="start">A</text>
+<circle cx="180" cy="537" r="6" fill="#526071" stroke="#17202c" stroke-width="2"/>
+<text x="227" y="544" fill="#bdcfe4" font-size="17" font-weight="400" text-anchor="start">函数的 A 输出保留，不接材质。</text>
+<rect x="20" y="589" width="902" height="116" rx="9" fill="#292d33" stroke="#786449"/>
+<text x="39" y="621" fill="#ffd184" font-size="15" font-weight="600" text-anchor="start">绘制面板  /  还原操作</text>
+<rect x="39" y="638" width="195" height="47" rx="8" fill="#373939" stroke="#756043"/>
+<text x="136.5" y="668" fill="#ffd184" font-size="18" font-weight="500" text-anchor="middle">选择 A 笔刷</text>
+<rect x="313" y="638" width="270" height="47" rx="8" fill="#373939" stroke="#756043"/>
+<text x="448.0" y="668" fill="#ffd184" font-size="18" font-weight="500" text-anchor="middle">满强度中心 RGB = 0</text>
+<rect x="664" y="638" width="236" height="47" rx="8" fill="#373939" stroke="#756043"/>
+<text x="782.0" y="668" fill="#ffd184" font-size="18" font-weight="500" text-anchor="middle">显示原始底色</text>
+<text x="274" y="671" fill="#ffd184" font-size="29" font-weight="600" text-anchor="middle">→</text>
+<text x="624" y="671" fill="#ffd184" font-size="29" font-weight="600" text-anchor="middle">→</text>
+</g></svg>

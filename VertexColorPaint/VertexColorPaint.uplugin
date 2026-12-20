@@ -1,0 +1,27 @@
+{
+    "FileVersion": 3,
+    "Version": 1,
+    "VersionName": "0.1 Beta",
+    "FriendlyName": "Vertex Color Paint",
+    "Description": "Paint UV-independent surface masks on static meshes, including Nanite. English and Chinese editor UI.",
+    "Category": "Rendering",
+    "IsBetaVersion": true,
+    "EnabledByDefault": true,
+    "CanContainContent": true,
+    "Plugins": [
+        {
+            "Name": "MeshPainting",
+            "Enabled": true,
+            "TargetAllowList": [
+                "Editor"
+            ]
+        }
+    ],
+    "Modules": [
+        {
+            "Name": "VertexColorPaint",
+            "Type": "Runtime",
+            "LoadingPhase": "Default"
+        }
+    ]
+}

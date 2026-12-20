@@ -1,0 +1,34 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 942 274" width="942" height="274">
+<defs>
+<linearGradient id="bg" x2="1" y2=".5"><stop stop-color="#101925"/><stop offset="1" stop-color="#1b2d43"/></linearGradient>
+<pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M0 25V0H25" fill="none" stroke="#c7e8ff" opacity=".10"/></pattern>
+<linearGradient id="front" x2=".75" y2="1"><stop stop-color="#fcf8ec"/><stop offset="1" stop-color="#c0b6a4"/></linearGradient>
+<linearGradient id="side" x2="1" y2=".5"><stop stop-color="#b2a595"/><stop offset="1" stop-color="#807c7b"/></linearGradient>
+<g id="rock">
+<ellipse cy="75" rx="94" ry="21" fill="#000" opacity=".2"/>
+<path fill="url(#front)" d="M-79 -35L9 -8V83L-64 60 -79 44Z"/>
+<path fill="url(#side)" d="M9 -8L77 -41V39L64 56 9 83Z"/>
+<path fill="#fff9ef" d="M-79 -35L-10 -67 77 -41 9 -8Z"/>
+<path fill="#e3d8c9" d="M-79 -35L-69 -29 8 -6 9 -8Z"/>
+<path fill="#bab09f" d="M-79 44L-64 60 -69 45Z"/>
+<path fill="#726e6b" d="M64 56L77 39 64 44Z"/>
+<path fill="none" stroke="white" opacity=".7" d="M-79 -35L9 -8 77 -41 M9 -8V83"/>
+</g>
+</defs><rect width="942" height="274" rx="10" fill="url(#bg)"/><rect width="942" height="274" rx="10" fill="url(#grid)"/>
+<g font-family="Segoe UI,Arial,sans-serif" fill="#f6f9fa" text-anchor="middle">
+<g font-size="12" letter-spacing="2.2" font-weight="bold"><text x="153" y="32" fill="#bdd1ea">SHARED MESH</text><text x="490" y="32" fill="#ffad80">COMPONENT 01</text><text x="790" y="32" fill="#6be6d6">COMPONENT 02</text></g>
+<g stroke="#8faacd" stroke-width="1.5" fill="none"><path d="M255 132H380m-8 -5 8 5 -8 5"/><path d="M641 60V213" opacity=".35" stroke-dasharray="5 5"/></g>
+<use xlink:href="#rock" x="153" y="123"/><use xlink:href="#rock" x="490" y="123"/><use xlink:href="#rock" x="790" y="123"/>
+<g transform="translate(490,123)">
+<path fill="#d56034" d="M-79 -35L-28 -20Q-16 -6 -34 0Q-47 5 -34 12Q-15 26 -31 32Q-51 38 -65 17L-79 12Z"/>
+<path fill="#ff9054" d="M-79 -35L-28 -20Q-25 -29 -7 -32Q14 -37 2 -44Q-11 -54 -36 -45Q-47 -42 -59 -44Z"/>
+<circle cx="-21" cy="7" r="4" fill="#dc6839"/>
+</g>
+<g transform="translate(790,123)">
+<path fill="#14ae9f" d="M-62 61Q-70 43 -57 37C-42 34 -55 18 -39 16C-20 13 -15 40 9 20V83Z"/>
+<path fill="#137775" d="M9 20C20 6 32 -1 42 4C56 13 24 22 41 30Q53 37 65 24Q73 18 77 22V39L64 56 9 83Z"/>
+<circle cx="-51" cy="6" r="4" fill="#19ab9e"/>
+<circle cx="-41" cy="22" r="32" stroke="white" stroke-width="1.5" fill="none"/><circle cx="-41" cy="22" r="22" stroke="white" stroke-dasharray="2 4" fill="none"/>
+</g>
+<g font-size="16" font-weight="600"><text x="153" y="247">Base material</text><text x="490" y="247">R  /  Oxide</text><text x="790" y="247">G  /  Glaze</text></g>
+<text x="317" y="118" font-size="12" fill="#c1d3ec">Same material</text></g></svg>

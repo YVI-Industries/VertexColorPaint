@@ -1,0 +1,120 @@
+# User guide · Vertex Color Paint
+
+[Home](../README.md) · [简体中文](GUIDE.zh-CN.md) · V0.1 Beta · UE5 Editor
+
+**Start in your own project.** The download includes the plugin and a ready-to-use three-layer material. Open a level where objects are already well lit. Paint a cube with the supplied material first, then wire the same function into your own material.
+
+[Install](#install) · [First stroke](#first-stroke) · [Wire a material](#wire-a-material) · [Replace vertex color masks](#replace-vertex-color-masks) · [Brush and saving](#brush-and-saving) · [Troubleshooting](#troubleshooting)
+
+## Install
+
+1. Close the project in Unreal Editor. Find or create a `Plugins` folder next to the project's `.uproject` file.
+2. **Prebuilt Win64 download** — pick one matching editor build from `UE_5.5.4`, `UE_5.6.1` or `UE_5.8.4`. Copy only the `VertexColorPaint` folder inside it to `Plugins`, including its Binaries, Content and Source.
+3. **GitHub source download** — copy the repository's `VertexColorPaint` folder to `Plugins`. Regenerate your C++ project files and build the project's Development Editor / Win64 target in Visual Studio 2022. For Blueprint-only projects, start with a matching prebuilt package. Install only one copy.
+4. Check the path below. Avoid an extra wrapper folder named after the version or repository.
+
+```text
+YourProject/
+├── YourProject.uproject
+└── Plugins/
+    └── VertexColorPaint/
+        ├── VertexColorPaint.uplugin
+        ├── Content/
+        └── Source/
+```
+
+5. Open **Edit → Plugins**. Enable **Vertex Color Paint** and the built-in **Mesh Painting** plugin, then restart if prompted. Virtual textures and RVT are optional.
+6. In Content Browser settings, enable **Show Plugin Content**. Search for `M_ThreeLayers` from the plugin content root. A search limited to your project's Content folder may miss it.
+
+## First stroke
+
+**Find the brush in the upper-left corner of the Level Editor → Selection Mode ▾ → Vertex Color Paint.**
+
+![English menu guide showing the highlighted Vertex Color Paint mode and its activation tooltip.](mode-menu.svg)
+
+> Hover over the brush icon to confirm **“Activate Mode: Vertex Color Paint”**. Mesh Paint is a separate entry. **Shift + 9** is the shortcut shown in this example. Check the binding in your own menu or click the row directly if there is no shortcut.
+
+Use your usual lit level or create a level from **File → New Level → Basic**.
+
+1. Place two separate **Static Mesh Actors** side by side using Place Actors → Shapes → Cube. Avoid foliage, ISM and HISM for this test.
+2. Drag **`M_ThreeLayers`** from the Content Browser onto both cubes. Let shaders finish compiling. **Both cubes should look warm gray.** Check the lighting and material slots before continuing if you cannot see them.
+3. Choose **Vertex Color Paint** as shown above. The brush lives in its own editor mode, outside the selected cube's Details panel.
+4. Look for **01 Paint**, **02 Brush** and **03 Data**. Entering the mode activates the brush. Turn on **Enable masks**. Leave **Selected meshes only** and **Preview painted masks in RGB** off. No Blueprint or per-object component setup is required.
+5. In **02 Brush** choose **R**. For a default cube, try a **12 cm** radius, **1** strength and **0.3** falloff. Move over the front face of the left cube until you see a brush circle. Hold the left mouse button and drag.
+
+| Action | Expected result |
+|---|---|
+| Paint R on the left cube | An orange oxide mark appears. The right cube stays warm gray |
+| Paint G across that mark | A teal glaze replaces the center with a soft transition at the edge |
+| Brush with A across both colors | The base returns. Untouched areas remain unchanged |
+| Select R or G and Shift-drag | By default only that channel is erased. Use A to clear all weights locally |
+| Press Esc, save the level and reopen | Both cubes still use the template. The marks stay on the left cube |
+
+**Why does B look like an eraser?** The three layers are base, R and G. B is available for your own effect. Painting B replaces existing R and G weights. Enable **Preview painted masks in RGB** to inspect the blue mask, then turn it off to view the material.
+
+## Wire a material
+
+Start with a single **LinearInterpolate** (Lerp) node. To brush moss onto a rock, let R control the amount of moss. Unpainted areas return zero and show the original rock.
+
+![Connect the original color to A, moss color to B and the R output of MF_SurfaceMask to Alpha. Send the Lerp result to Base Color.](wiring.svg)
+
+1. Duplicate your **parent material** first. For a material instance, follow its Parent to the editable node graph. Point a test instance to your duplicate.
+2. Drag **`MF_SurfaceMask`** into the duplicate's graph. It has no required inputs. The function belongs in the graph. Assign the material or its instance to the mesh slot.
+3. Right-click empty space in the graph and search for `LinearInterpolate` (Lerp). Drag the color output that previously fed `Base Color` to Lerp **A**. Search for `Constant3Vector`, double-click the swatch, choose a bright green and connect the color to **B**. Later replace it with the RGB of a moss texture.
+4. Wire the function's **R** output to Lerp **Alpha**, then wire the result to **Base Color**. **Apply → Save** and assign this material or its instance to a test object.
+5. Once compilation finishes, enter Vertex Color Paint, disable RGB preview and paint R. **Only the brushed area should turn green. A should restore the original surface.** Refresh materials and anchors under **03 Data** after changing an existing parent if needed.
+
+Lerp **input A** is the original surface. **Paint channel A** activates the restore brush. Use R, G or B as Lerp Alpha. The function's A output is reserved for compatibility.
+
+### Full graph · R moss, G snow, B wet rock, A restore
+
+This is an extension for your own parent material. The included three-layer template uses base, R and G. Keep the first Lerp from the single-channel example and add two more. Keep your original rock color. Try three `Constant3Vector` nodes with RGB values **(0.2, 0.6, 0.05)** for moss, **(1, 1, 1)** for snow and **(0.05, 0.08, 0.12)** for wet rock. Replace them with textures once the graph works.
+
+![Three Lerps blend base, moss, snow and wet rock using R, G and B as Alpha. The final output feeds Base Color. Brush A restores the base without another material wire.](wiring-full.svg)
+
+Work from left to right. **Lerp A takes the previous result, B takes the new color and Alpha controls how much of B to show.** The numbers identify three copies of the same LinearInterpolate node.
+
+| Node | A | B | Alpha | Output goes to |
+|---|---|---|---|---|
+| Lerp 01 | Original rock | Moss color | Function R | Lerp 02 input A |
+| Lerp 02 | Lerp 01 result | Snow color | Function G | Lerp 03 input A |
+| Lerp 03 | Lerp 02 result | Dark wet rock color | Function B | Material Base Color |
+
+**Connect only Lerp 03 to Base Color.** To add a wet sheen, use another Lerp. Connect the original roughness to A, a scalar value of 0.2 to B, and the same function B output to Alpha. Send the result to Roughness.
+
+**Check each channel.** Apply and save. Turn off RGB preview, set Strength to 1 and Falloff to 0. Select R, G and B in turn and paint the same spot. Its center should change from green to white to dark gray. Now paint with A. The weights drop to zero and the original surface returns. Leave the function's A pin disconnected. Lower strength or softer falloff also softens the restore brush.
+
+## Replace vertex color masks
+
+Follow the existing `Vertex Color` connections to their blend weights. Replace just the mask connections. Keep the original textures, normals and material layers.
+
+| Existing graph | Rewire |
+|---|---|
+| R for moss, G for snow | Connect `MF_SurfaceMask.R` and `.G` to the same weight inputs |
+| B for wetness | Use `.B` as Alpha in a Lerp between dry and wet roughness |
+| Alpha, white defaults, inversion or normalized weights | Check the all-zero case first. It should show the base. Move any painted alpha effect to R, G or B |
+| Vertex colors also drive other properties | Keep unrelated connections intact. Existing vertex colors are not imported into stroke history |
+
+**For complete material layers**, open `M_ThreeLayers`. The first `BlendMaterialAttributes` takes base on A, oxide on B and R on Alpha. The second takes the previous result on A, glaze on B and G on Alpha. The template breaks the result into Base Color, Roughness and Metallic. For a third overlay, add another blend controlled by B.
+
+Wire each parent once. Ordinary components sharing the material keep separate strokes. On a multi-slot mesh, only connected slots participate. Leave `VCP_` parameters untouched. The plugin manages temporary `MID_` instances automatically.
+
+## Brush and saving
+
+- **Left-drag paints, Shift-drag erases.** Choose channels in the panel. Letter keys remain available for navigation. A solid full-strength stroke replaces other channels. Falloff 0 gives hard edges and 1 fades from the center. Both operations share strength and falloff.
+- **[ / ]** adjust radius. **Ctrl + Z** undoes an edit. The panel also offers stroke undo and redo. **Esc** exits or cancels an active picker first. History counts samples, so a single drag can add many points.
+- **To isolate one object**, enable Selected meshes only and select it in the Outliner or use the target picker. Disable Paint across meshes to keep a drag on the component where it started.
+- **Save the level containing Vertex Color Paint Data.** Entering the mode reuses an existing controller or creates one in the persistent level. Keep one enabled per world. A sublevel containing the controller must be loaded, visible and unlocked.
+- **For a local reset**, brush with A. To remove the stored history of an object, verify the target in 03 Data before clearing its masks. Clear all affects every object recorded by the controller.
+- **Before migration**, install and enable the matching plugin in the destination. Migrate the level with dependencies using UE. Include both levels if controller and targets live separately. Back up before migration, mesh reimport or topology changes. See [test coverage](../TESTS.md).
+
+## Troubleshooting
+
+| Symptom | First checks |
+|---|---|
+| No brush panel | Verify plugin activation, restart and select Vertex Color Paint from the upper-left mode menu |
+| Missing or incompatible modules | Check the folder nesting and Win64 build. A BuildId mismatch requires matching binaries or a source rebuild |
+| No brush cursor or stroke | Try the template on a regular cube. Check Enable masks, selection filters, level locks, finished mesh compilation and source LOD0. ISM, HISM, foliage batches and skeletal meshes are unsupported |
+| Everything looks dark | Check the level lighting on an ordinary object. [UE Unlit mode](https://dev.epicgames.com/documentation/en-us/unreal-engine/viewport-modes-in-unreal-engine) (Alt + 3) isolates base color for diagnosis. Return to Lit to check the material |
+| Only RGB colors, or masks show but the material stays unchanged | Turn off preview. Check the active slot, the actual channel wired to the result and the contrast between base and overlay |
+| Paint missing on reload | Check which level was saved and whether its controller is loaded and enabled. A changed mesh or topology can pause old strokes |

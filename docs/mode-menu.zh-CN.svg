@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="942" height="495" viewBox="0 0 942 495">
+<title>关卡编辑器 · 打开顶点色绘制</title>
+<defs><pattern id="grid" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#405064"/></pattern></defs>
+<rect width="942" height="495" rx="12" fill="#18212e"/><rect width="942" height="495" rx="12" fill="url(#grid)"/>
+<g font-family="Segoe UI,Microsoft YaHei,Arial,sans-serif" fill="#eef2f8">
+<rect x="23" y="22" width="374" height="407" rx="9" fill="#28292c" stroke="#606573"/>
+<rect x="34" y="31" width="205" height="40" rx="5" fill="#191b20" stroke="#757f8e"/>
+<path d="M50 43v17l6-5 5 7 3-2 -5-7 7-2Z" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="76" y="57" fill="#eef2f8" font-size="17" font-weight="400" text-anchor="start">选择模式</text>
+<path d="M210 48l6 6 6-6" stroke="#ccd5df" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<rect x="36" y="82" width="348" height="334" rx="4" fill="#37383a" stroke="#494b51"/>
+<rect x="46" y="92" width="328" height="32" rx="5" fill="#1d1f21" stroke="#55585f"/>
+<path d="M63 101a6 6 0 1 1-.1 0M67 111l5 5" stroke="#c7d1dd" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="83" y="114" fill="#a2abb8" font-size="16" font-weight="400" text-anchor="start">开始输入以搜索</text>
+<g transform="translate(54 132)">
+<path d="M1 1v15l5-4 5 6 3-2 -5-6 6-2Z" stroke="#c5cad0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="86" y="147" fill="#e6e9ed" font-size="17" font-weight="400" text-anchor="start">选择</text>
+<text x="363" y="147" fill="#c5cad0" font-size="14" font-weight="400" text-anchor="end">SHIFT+1</text>
+<g transform="translate(54 160)">
+<path d="M0 15L6 4l3 6 3-4 5 9Z" stroke="#c5cad0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="86" y="175" fill="#e6e9ed" font-size="17" font-weight="400" text-anchor="start">地形</text>
+<text x="363" y="175" fill="#c5cad0" font-size="14" font-weight="400" text-anchor="end">SHIFT+2</text>
+<g transform="translate(54 188)">
+<path d="M3 14C0 2 11 6 15 1Q16 16 3 14M1 17l10-9" stroke="#c5cad0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="86" y="203" fill="#e6e9ed" font-size="17" font-weight="400" text-anchor="start">植被</text>
+<text x="363" y="203" fill="#c5cad0" font-size="14" font-weight="400" text-anchor="end">SHIFT+3</text>
+<g transform="translate(54 216)">
+<path d="M5 11L13 2l3 3-8 9M7 14q-1 3-6 2l2-5z" stroke="#c5cad0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="86" y="231" fill="#e6e9ed" font-size="17" font-weight="400" text-anchor="start">网格体绘制</text>
+<text x="363" y="231" fill="#c5cad0" font-size="14" font-weight="400" text-anchor="end">SHIFT+4</text>
+<g transform="translate(54 244)">
+<path d="M8 0l8 4v9l-8 4-8-4V4zM0 4l8 4 8-4M8 8v9" stroke="#c5cad0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="86" y="259" fill="#e6e9ed" font-size="17" font-weight="400" text-anchor="start">建模</text>
+<text x="363" y="259" fill="#c5cad0" font-size="14" font-weight="400" text-anchor="end">SHIFT+5</text>
+<g transform="translate(54 272)">
+<path d="M8 0l8 4v9l-8 4-8-4V4zM10 1L5 8l5 1-5 6" stroke="#c5cad0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="86" y="287" fill="#e6e9ed" font-size="17" font-weight="400" text-anchor="start">破裂</text>
+<text x="363" y="287" fill="#c5cad0" font-size="14" font-weight="400" text-anchor="end">SHIFT+6</text>
+<g transform="translate(54 300)">
+<path d="M1 2h14v13H1zM5 6h6v5H5z" stroke="#c5cad0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="86" y="315" fill="#e6e9ed" font-size="17" font-weight="400" text-anchor="start">笔刷编辑</text>
+<text x="363" y="315" fill="#c5cad0" font-size="14" font-weight="400" text-anchor="end">SHIFT+7</text>
+<g transform="translate(54 328)">
+<path d="M8 1a2 2 0 1 1-.1 0M2 5l6 4 2-1 5 2M8 9v3l4 4M7 12l-5 4" stroke="#c5cad0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="86" y="343" fill="#e6e9ed" font-size="17" font-weight="400" text-anchor="start">动画</text>
+<text x="363" y="343" fill="#c5cad0" font-size="14" font-weight="400" text-anchor="end">SHIFT+8</text>
+<rect x="36" y="350" width="348" height="28" rx="0" fill="#056bd3" stroke="none"/>
+<g transform="translate(54 356)">
+<path d="M6 10l7-9 3 3-8 9M8 13q-1 4-7 3 2-1 2-5z" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="86" y="371" fill="#fff" font-size="17" font-weight="600" text-anchor="start">顶点色绘制</text>
+<text x="363" y="371" fill="#fff" font-size="14" font-weight="400" text-anchor="end">SHIFT+9</text>
+<g transform="translate(54 384)">
+<path d="M1 2h5v5H1zM11 11h5v5h-5zM7 5h6v5" stroke="#c5cad0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
+<text x="86" y="399" fill="#e6e9ed" font-size="17" font-weight="400" text-anchor="start">PCG</text>
+<rect x="60" y="432" width="337" height="39" rx="3" fill="#f5f6f7" stroke="#a4b0c1"/>
+<text x="228" y="457" fill="#22262b" font-size="16" font-weight="500" text-anchor="middle">激活模式：顶点色绘制</text>
+<path d="M429 364H386l9-9m-9 9 9 9" stroke="#70b6ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="451" y="60" fill="#70b6ff" font-size="15" font-weight="600" text-anchor="start">关卡编辑器  /  模式菜单示意</text>
+<circle cx="468" cy="102" r="17" fill="#285589" stroke="#17202c" stroke-width="2"/>
+<text x="468" y="108" fill="white" font-size="17" font-weight="600" text-anchor="middle">1</text>
+<text x="500" y="109" fill="white" font-size="21" font-weight="600" text-anchor="start">展开左上角的模式菜单</text>
+<text x="500" y="139" fill="#bdcfe4" font-size="17" font-weight="400" text-anchor="start">从「选择模式」旁的小箭头打开。</text>
+<text x="500" y="165" fill="#bdcfe4" font-size="17" font-weight="400" text-anchor="start">你当前的模式名称可能不同。</text>
+<circle cx="468" cy="212" r="17" fill="#285589" stroke="#17202c" stroke-width="2"/>
+<text x="468" y="218" fill="white" font-size="17" font-weight="600" text-anchor="middle">2</text>
+<text x="500" y="219" fill="white" font-size="21" font-weight="600" text-anchor="start">找到「顶点色绘制」</text>
+<text x="500" y="249" fill="#bdcfe4" font-size="17" font-weight="400" text-anchor="start">认准画笔图标和下方的悬停提示。</text>
+<text x="500" y="275" fill="#bdcfe4" font-size="17" font-weight="400" text-anchor="start">「网格体绘制」是另一个工具。</text>
+<circle cx="468" cy="322" r="17" fill="#285589" stroke="#17202c" stroke-width="2"/>
+<text x="468" y="328" fill="white" font-size="17" font-weight="600" text-anchor="middle">3</text>
+<text x="500" y="329" fill="white" font-size="21" font-weight="600" text-anchor="start">点击进入，找到「02 笔刷」</text>
+<text x="500" y="359" fill="#bdcfe4" font-size="17" font-weight="400" text-anchor="start">先选 R，强度设为 1。</text>
+<text x="500" y="385" fill="#bdcfe4" font-size="17" font-weight="400" text-anchor="start">在使用模板材质的模型上拖动左键。</text>
+<path d="M451 413H907" stroke="#465569" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="451" y="451" fill="#ffd184" font-size="16" font-weight="400" text-anchor="start">快捷键以菜单显示为准。图中示例为 Shift + 9。</text>
+</g></svg>
