@@ -2,6 +2,10 @@
 
 [English](README.md)　|　**简体中文**　·　[使用说明](docs/GUIDE.zh-CN.md)　·　[设计与取舍](docs/DESIGN.zh-CN.md)　·　[技术参考](docs/REFERENCES.md)　·　[测试记录](TESTS.md)
 
+> [!IMPORTANT]
+> **绿色「代码 → 下载 ZIP」和 Git 拉取拿到的都是源码，需要先编译一次。** 包内不含预编译 DLL。
+> Windows 用户装好 UE 所需的 C++ 工具后，完整解压，双击 [Build-Win64.cmd](Build-Win64.cmd)。纯蓝图工程也能用。[查看图文教程中的安装步骤](docs/GUIDE.zh-CN.md#安装插件)
+
 [YUCHEN VIRTUAL INDUSTRIES](https://github.com/YVI-Industries) · [MIT License](LICENSE)
 
 **V0.1 Beta** · 在 UE5 里，给共用同一模型和材质的物体分别绘制遮罩。保留 Nanite，无需专门展开绘制 UV、增加顶点或启用虚拟纹理。
@@ -30,8 +34,8 @@
 
 ## 第一次试画
 
-1. 关闭编辑器。将完整的 `VertexColorPaint` 文件夹放进工程的 `Plugins`，确认目录是 `你的工程/Plugins/VertexColorPaint/VertexColorPaint.uplugin`。不要挪动或改名其中的 Content。
-2. 网盘版请选择和本机 UE 构建对应的 Win64 编辑器包。GitHub 版需要编译。在 C++ 工程中重新生成工程文件，用 Visual Studio 2022 编译项目的 Development Editor / Win64 目标。纯蓝图工程优先使用匹配的预编译包。引擎版本或 BuildId 不同请重新编译。
+1. 关闭编辑器，按[安装步骤](docs/GUIDE.zh-CN.md#安装插件)为当前 UE 编译插件。纯蓝图工程把生成的 `Build-…/VertexColorPaint` 文件夹复制到工程的 `Plugins` 里。C++ 工程也可以直接在工程中编译源码。
+2. 确认目录为 `你的工程/Plugins/VertexColorPaint/VertexColorPaint.uplugin`，插件内有 `Binaries/Win64/UnrealEditor-VertexColorPaint.dll`。只保留一份插件，保留原有的 Content 目录。
 3. 启动编辑器，在「插件」确认 **Vertex Color Paint** 和引擎自带的 **Mesh Painting** 已启用。需要时重启。界面跟随启动时的编辑器语言，中文环境使用中文，其他语言使用英文。
 4. 在内容浏览器的设置中勾选「显示插件内容」，搜索 `M_ThreeLayers`。拖两个普通立方体到关卡，给它们指定这个材质。
 

@@ -1,0 +1,23 @@
+Vertex Color Paint | V0.1 Beta | Win64 Editor
+SOURCE DOWNLOAD - BUILD BEFORE INSTALLING
+这是源码包，需要先编译一次。包内不含预编译 DLL。
+
+1. 完整解压到工程外，关闭 UE。安装 Visual Studio 2022 的「使用 C++ 的游戏开发」、
+   MSVC v143 和与引擎匹配的 Windows SDK。
+2. 双击本文件旁边的 Build-Win64.cmd。粘贴本机 UE 安装目录的完整路径，
+   选打开后能看见 Engine 文件夹的那一级，按回车。
+3. 出现 SUCCESS 后，把输出路径末尾的 VertexColorPaint 整个文件夹复制到
+   工程的 Plugins 里。选 Build-… 下的成品，跳过 Host 和本文件旁的源码。
+4. 打开 UE，启用 Vertex Color Paint 和 Mesh Painting。
+   左上角「选择模式」→「顶点色绘制」。第一笔和材质接法见 docs/GUIDE.zh-CN.md。
+
+1. Extract outside your project and close UE. Install Visual Studio 2022 with
+   Game development with C++, MSVC v143 and a compatible Windows SDK.
+2. Run Build-Win64.cmd next to this file. Paste the full path to your UE
+   installation folder containing Engine, then press Enter.
+3. Wait for SUCCESS. Copy the printed Build-.../VertexColorPaint folder into
+   your project's Plugins folder. Skip Host and the source beside this file.
+4. Enable Vertex Color Paint and Mesh Painting in UE. Choose Selection Mode
+   > Vertex Color Paint. See docs/GUIDE.md for your first stroke and wiring.
+
+https://github.com/YVI-Industries/VertexColorPaint

@@ -2,3 +2,4 @@
 *.uasset binary
 *.umap binary
 *.md text eol=lf
+*.cmd -text whitespace=cr-at-eol

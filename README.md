@@ -2,6 +2,10 @@
 
 **English** · [简体中文](README.zh-CN.md) · [User guide](docs/GUIDE.md) · [Design decisions](docs/DESIGN.md) · [References](docs/REFERENCES.md) · [Test results](TESTS.md)
 
+> [!IMPORTANT]
+> **Code → Download ZIP and Git clones contain source. Build once before opening UE.** No precompiled DLLs are included.
+> On Windows, extract the ZIP and run [Build-Win64.cmd](Build-Win64.cmd) with the UE C++ tools installed. Works with Blueprint-only projects. [Installation steps](docs/GUIDE.md#install) · [中文安装说明](docs/GUIDE.zh-CN.md#安装插件)
+
 [YUCHEN VIRTUAL INDUSTRIES](https://github.com/YVI-Industries) · [MIT License](LICENSE)
 
 **V0.1 Beta** · Paint independent material masks on static meshes in UE5, including Nanite meshes. No dedicated paint UVs, extra vertices or virtual textures required.
@@ -30,8 +34,8 @@ Mask resolution controls detail, so a stroke can vary between vertices. Read the
 
 ## Try it on two cubes
 
-1. Close the editor. Copy the entire `VertexColorPaint` folder to your project's `Plugins` directory. Check for `YourProject/Plugins/VertexColorPaint/VertexColorPaint.uplugin`. Keep the folder name and the plugin's Content directory unchanged.
-2. For a prebuilt Win64 editor package, match the engine build. For the GitHub source distribution, regenerate your C++ project's solution and build its Development Editor Win64 target in Visual Studio 2022. Blueprint-only projects can use a matching prebuilt package. Rebuild for a different engine version or BuildId.
+1. Close the editor. Follow [Install](docs/GUIDE.md#install) to build for your own UE installation. For Blueprint projects, copy the generated `Build-…/VertexColorPaint` folder into your project's `Plugins` folder. C++ users can instead build the source in their project.
+2. Check for `YourProject/Plugins/VertexColorPaint/VertexColorPaint.uplugin` and `Binaries/Win64/UnrealEditor-VertexColorPaint.dll` inside the plugin. Keep only one copy and leave Content in place.
 3. Launch the editor. In Plugins, check **Vertex Color Paint** and the built-in **Mesh Painting** dependency. Restart if prompted. The tool follows the editor language at startup, with Chinese and English UI.
 4. In Content Browser settings, turn on **Show Plugin Content**. Search for `M_ThreeLayers` and assign it to two ordinary static mesh cubes.
 

@@ -8,10 +8,13 @@
 
 ## Install
 
-1. Close the project in Unreal Editor. Find or create a `Plugins` folder next to the project's `.uproject` file.
-2. **Prebuilt Win64 download** — pick one matching editor build from `UE_5.5.4`, `UE_5.6.1` or `UE_5.8.4`. Copy only the `VertexColorPaint` folder inside it to `Plugins`, including its Binaries, Content and Source.
-3. **GitHub source download** — copy the repository's `VertexColorPaint` folder to `Plugins`. Regenerate your C++ project files and build the project's Development Editor / Win64 target in Visual Studio 2022. For Blueprint-only projects, start with a matching prebuilt package. Install only one copy.
-4. Check the path below. Avoid an extra wrapper folder named after the version or repository.
+**The [main ZIP](https://github.com/YVI-Industries/VertexColorPaint/archive/refs/heads/main.zip), Git clones and v0.1 Beta release archives contain source and materials. All need a local build.** The helper is included on `main`. If an older archive lacks it, download the main ZIP. UE 5.5.4, 5.6.1 and 5.8.4 are the tested editor versions.
+
+1. Close UE. In Visual Studio Installer, install **Game development with C++** for Visual Studio 2022 with MSVC v143 and a Windows SDK compatible with your engine. Extract the entire ZIP to a short local path outside the project.
+2. **Blueprint or C++ project** — double-click `Build-Win64.cmd` beside the README. Paste the path to the UE installation folder that contains `Engine`, such as the folder named `UE_5.8`. Press Enter. The script runs Unreal's `Build.bat` for the Win64 editor in a new folder. It leaves your project untouched. Wait for `SUCCESS` and the output path. If it fails, check the first build error. A partial output cannot be installed.
+3. Create `Plugins` next to your `.uproject` if needed. Copy only **`Build-…/VertexColorPaint`** from the printed path into `Plugins`. Skip `Host` and the source folder beside the script. No C++ class is needed in a Blueprint project.
+   - **Alternative for C++ projects** — skip the script and copy the source folder `VertexColorPaint` directly into `Plugins`. Regenerate project files and build the project's **Development Editor / Win64** target in Visual Studio 2022.
+4. Keep one copy. Compare with the tree below after building. If UE reports a missing or incompatible module, rebuild with the exact editor installation you use to open the project. The script builds editor binaries only.
 
 ```text
 YourProject/
@@ -19,12 +22,15 @@ YourProject/
 └── Plugins/
     └── VertexColorPaint/
         ├── VertexColorPaint.uplugin
+        ├── Binaries/Win64/UnrealEditor-VertexColorPaint.dll
         ├── Content/
         └── Source/
 ```
 
 5. Open **Edit → Plugins**. Enable **Vertex Color Paint** and the built-in **Mesh Painting** plugin, then restart if prompted. Virtual textures and RVT are optional.
 6. In Content Browser settings, enable **Show Plugin Content**. Search for `M_ThreeLayers` from the plugin content root. A search limited to your project's Content folder may miss it.
+
+Build one engine version at a time. If `MarketplaceRules.dll` is in use, wait for other UE builds to finish and retry. The `Host` folder contains temporary build files. Keep only the generated plugin for installation. Build logs and binaries may contain local paths, so review them before sharing.
 
 ## First stroke
 
