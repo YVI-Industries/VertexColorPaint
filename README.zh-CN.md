@@ -2,9 +2,27 @@
 
 [English](README.md)　|　**简体中文**　·　[使用说明](docs/GUIDE.zh-CN.md)　·　[设计与取舍](docs/DESIGN.zh-CN.md)　·　[技术参考](docs/REFERENCES.md)　·　[测试记录](TESTS.md)
 
-> [!IMPORTANT]
-> **绿色「代码 → 下载 ZIP」和 Git 拉取拿到的都是源码，需要先编译一次。** 包内不含预编译 DLL。
-> Windows 用户装好 UE 所需的 C++ 工具后，完整解压，双击 [Build-Win64.cmd](Build-Win64.cmd)。纯蓝图工程也能用。[查看图文教程中的安装步骤](docs/GUIDE.zh-CN.md#安装插件)
+## 下载插件 · V0.1 Beta
+
+**选与你的 UE 版本相同的一行，点击下载。** 纯蓝图工程可用，无需安装 Visual Studio 或运行脚本。
+
+| 你的 UE 版本 | Windows 64 位编辑器 |
+|---|---|
+| UE 5.8.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.8.4-Win64.zip)** |
+| UE 5.6.1 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.6.1-Win64.zip)** |
+| UE 5.5.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.5.4-Win64.zip)** |
+
+**下载后放在哪里？**
+
+1. 关闭 UE。在「下载」里右键 ZIP，选择「全部解压缩」。
+2. 复制解压出来的 **`VertexColorPaint`** 文件夹，放进你的工程里，和 `.uproject` 文件同级的 **`Plugins`** 文件夹中。没有 `Plugins` 就新建一个。
+3. 打开工程，在「编辑 → 插件」确认已启用 **Vertex Color Paint** 和 **Mesh Painting**，按提示重启。左上角「选择模式 → 顶点色绘制」即可找到画笔。
+
+[看文件夹摆放图](docs/GUIDE.zh-CN.md#安装插件) · [跟着画第一笔](docs/GUIDE.zh-CN.md#画出第一笔)
+
+> **想修改代码？** 用绿色「代码 → 下载 ZIP」或 Git 克隆。[源码编译说明](docs/GUIDE.zh-CN.md#build-source)
+>
+> 如果文件名是 `VertexColorPaint-main.zip`，你拿到的是源码。只想画画，直接选上表里的版本。
 
 [YUCHEN VIRTUAL INDUSTRIES](https://github.com/YVI-Industries) · [MIT License](LICENSE)
 
@@ -34,17 +52,16 @@
 
 ## 第一次试画
 
-1. 关闭编辑器，按[安装步骤](docs/GUIDE.zh-CN.md#安装插件)为当前 UE 编译插件。纯蓝图工程把生成的 `Build-…/VertexColorPaint` 文件夹复制到工程的 `Plugins` 里。C++ 工程也可以直接在工程中编译源码。
-2. 确认目录为 `你的工程/Plugins/VertexColorPaint/VertexColorPaint.uplugin`，插件内有 `Binaries/Win64/UnrealEditor-VertexColorPaint.dll`。只保留一份插件，保留原有的 Content 目录。
-3. 启动编辑器，在「插件」确认 **Vertex Color Paint** 和引擎自带的 **Mesh Painting** 已启用。需要时重启。界面跟随启动时的编辑器语言，中文环境使用中文，其他语言使用英文。
-4. 在内容浏览器的设置中勾选「显示插件内容」，搜索 `M_ThreeLayers`。拖两个普通立方体到关卡，给它们指定这个材质。
+1. 按上方下载表选好版本，照[目录图](docs/GUIDE.zh-CN.md#安装插件)放好插件。
+2. 启动编辑器，在「插件」确认 **Vertex Color Paint** 和引擎自带的 **Mesh Painting** 已启用。需要时重启。界面跟随启动时的编辑器语言，中文环境使用中文，其他语言使用英文。
+3. 在内容浏览器的设置中勾选「显示插件内容」，搜索 `M_ThreeLayers`。拖两个普通立方体到关卡，给它们指定这个材质。
 
 **左上角「选择模式」▾ →「顶点色绘制」**。悬停时确认提示为「激活模式：顶点色绘制」。图中为 Shift + 9，快捷键以当前菜单为准。
 
 ![顶点色绘制的菜单入口与激活提示示意图](docs/mode-menu.zh-CN.svg)
 
-5. 左上角模式菜单选择「顶点色绘制」。在面板中选 R 或 G，按住鼠标左键画。选 A 绘制可恢复底材。试着在其中一个立方体上绘制，确认另一个保持原样。保存控制器所在的关卡。
-6. 如果看见的是纯红、绿、蓝，关闭「用示例色预览已绘制遮罩」即可看见真实材质。若没有效果，检查当前材质槽是否实际使用遮罩输出、是否勾选「仅画选中模型」，以及网格是否完成编译。
+4. 左上角模式菜单选择「顶点色绘制」。在面板中选 R 或 G，按住鼠标左键画。选 A 绘制可恢复底材。试着在其中一个立方体上绘制，确认另一个保持原样。保存控制器所在的关卡。
+5. 如果看见的是纯红、绿、蓝，关闭「用示例色预览已绘制遮罩」即可看见真实材质。若没有效果，检查当前材质槽是否实际使用遮罩输出、是否勾选「仅画选中模型」，以及网格是否完成编译。
 
 无需关卡蓝图、逐物体组件或手放控制器。进入模式时会复用已加载关卡中的控制器，找不到时自动在持久关卡创建「顶点色绘制数据」。每个世界只启用一个。若控制器在子关卡，先加载、显示并解锁该子关卡。
 

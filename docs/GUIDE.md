@@ -2,35 +2,50 @@
 
 [Home](../README.md) · [简体中文](GUIDE.zh-CN.md) · V0.1 Beta · UE5 Editor
 
-**Start in your own project.** The download includes the plugin and a ready-to-use three-layer material. Open a level where objects are already well lit. Paint a cube with the supplied material first, then wire the same function into your own material.
-
 [Install](#install) · [First stroke](#first-stroke) · [Wire a material](#wire-a-material) · [Replace vertex color masks](#replace-vertex-color-masks) · [Brush and saving](#brush-and-saving) · [Troubleshooting](#troubleshooting)
 
 ## Install
 
-**The [main ZIP](https://github.com/YVI-Industries/VertexColorPaint/archive/refs/heads/main.zip), Git clones and v0.1 Beta release archives contain source and materials. All need a local build.** The helper is included on `main`. If an older archive lacks it, download the main ZIP. UE 5.5.4, 5.6.1 and 5.8.4 are the tested editor versions.
+**Just want to paint?** Check **Help → About Unreal Engine** for your version and choose one ZIP below. These downloads target the 64-bit Windows editor.
 
-1. Close UE. In Visual Studio Installer, install **Game development with C++** for Visual Studio 2022 with MSVC v143 and a Windows SDK compatible with your engine. Extract the entire ZIP to a short local path outside the project.
-2. **Blueprint or C++ project** — double-click `Build-Win64.cmd` beside the README. Paste the path to the UE installation folder that contains `Engine`, such as the folder named `UE_5.8`. Press Enter. The script runs Unreal's `Build.bat` for the Win64 editor in a new folder. It leaves your project untouched. Wait for `SUCCESS` and the output path. If it fails, check the first build error. A partial output cannot be installed.
-3. Create `Plugins` next to your `.uproject` if needed. Copy only **`Build-…/VertexColorPaint`** from the printed path into `Plugins`. Skip `Host` and the source folder beside the script. No C++ class is needed in a Blueprint project.
-   - **Alternative for C++ projects** — skip the script and copy the source folder `VertexColorPaint` directly into `Plugins`. Regenerate project files and build the project's **Development Editor / Win64** target in Visual Studio 2022.
-4. Keep one copy. Compare with the tree below after building. If UE reports a missing or incompatible module, rebuild with the exact editor installation you use to open the project. The script builds editor binaries only.
+| Your UE version | Windows 64-bit editor |
+|---|---|
+| UE 5.8.4 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.8.4-Win64.zip)** |
+| UE 5.6.1 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.6.1-Win64.zip)** |
+| UE 5.5.4 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.5.4-Win64.zip)** |
+
+### 1 · Extract in Downloads
+
+Close UE. For UE 5.8.4 the file should be named **`VertexColorPaint-v0.1-beta-UE5.8.4-Win64.zip`**.
+
+Right-click the ZIP → **Extract All** → keep the default location → **Extract**. Open the extracted folder. Look inside **`VertexColorPaint`** for `VertexColorPaint.uplugin`, `Binaries` and `Content`. Go back up one level and copy the entire **`VertexColorPaint`** folder.
+
+> If you see `Build-Win64.cmd`, you downloaded the source. Use the matching row above. You can skip the script.
+
+### 2 · Paste into your project
+
+Find the file you normally double-click to open your project, such as `MyGame.uproject`. Open or create **`Plugins`** beside that file and paste the folder there. Leave the engine installation's `Engine/Plugins` unchanged.
 
 ```text
-YourProject/
-├── YourProject.uproject
-└── Plugins/
-    └── VertexColorPaint/
+MyGame
+├── MyGame.uproject
+├── Content
+└── Plugins                          ← Create if missing
+    └── VertexColorPaint             ← Paste the whole folder here
         ├── VertexColorPaint.uplugin
-        ├── Binaries/Win64/UnrealEditor-VertexColorPaint.dll
-        ├── Content/
-        └── Source/
+        ├── Binaries
+        ├── Content
+        └── LICENSE.txt
 ```
 
-5. Open **Edit → Plugins**. Enable **Vertex Color Paint** and the built-in **Mesh Painting** plugin, then restart if prompted. Virtual textures and RVT are optional.
-6. In Content Browser settings, enable **Show Plugin Content**. Search for `M_ThreeLayers` from the plugin content root. A search limited to your project's Content folder may miss it.
+**Check the folder depth.** Opening `Plugins → VertexColorPaint` should immediately show `VertexColorPaint.uplugin`. Move it up if you have an extra version or wrapper folder. Back up older copies outside the project before updating. Keep one installed copy.
 
-Build one engine version at a time. If `MarketplaceRules.dll` is in use, wait for other UE builds to finish and retry. The `Host` folder contains temporary build files. Keep only the generated plugin for installation. Build logs and binaries may contain local paths, so review them before sharing.
+### 3 · Enable in Unreal Editor
+
+1. Open the project. Under **Edit → Plugins**, enable **Vertex Color Paint** and **Mesh Painting**. Restart if prompted.
+2. In Content Browser **Settings**, enable **Show Plugin Content** and search the plugin content root for `M_ThreeLayers`. Once you find this material, follow the first-stroke example below.
+
+If UE reports missing or incompatible modules, check the version and folder depth first. Custom engine builds may require a new binary. If no download matches, a developer can [build from source](#build-source).
 
 ## First stroke
 
@@ -124,3 +139,16 @@ Wire each parent once. Ordinary components sharing the material keep separate st
 | Everything looks dark | Check the level lighting on an ordinary object. [UE Unlit mode](https://dev.epicgames.com/documentation/en-us/unreal-engine/viewport-modes-in-unreal-engine) (Alt + 3) isolates base color for diagnosis. Return to Lit to check the material |
 | Only RGB colors, or masks show but the material stays unchanged | Turn off preview. Check the active slot, the actual channel wired to the result and the contrast between base and overlay |
 | Paint missing on reload | Check which level was saved and whether its controller is loaded and enabled. A changed mesh or topology can pause old strokes |
+
+<a id="build-source"></a>
+
+## Developers · Build from source
+
+To modify the plugin or target a different build, use **Code → Download ZIP** to get [VertexColorPaint-main.zip](https://github.com/YVI-Industries/VertexColorPaint/archive/refs/heads/main.zip) or clone the repository. Older release source archives may lack the helper.
+
+1. Close UE. In Visual Studio Installer, install **Game development with C++** for Visual Studio 2022 with MSVC v143 and a Windows SDK compatible with your engine. Extract the entire ZIP to a short local path outside the project.
+2. **Blueprint or C++ project** — double-click `Build-Win64.cmd` beside the README. Paste the path to the UE installation folder that contains `Engine`, such as the folder named `UE_5.8`. Press Enter. The script runs Unreal's `Build.bat` for the Win64 editor in a new folder. It leaves your project untouched. Wait for `SUCCESS` and the output path. If it fails, check the first build error. A partial output cannot be installed.
+3. Create `Plugins` next to your `.uproject` if needed. Copy only **`Build-…/VertexColorPaint`** from the printed path into `Plugins`. Skip `Host` and the source folder beside the script. No C++ class is needed in a Blueprint project.
+   - **Alternative for C++ projects** — skip the script and copy the source folder `VertexColorPaint` directly into `Plugins`. Regenerate project files and build the project's **Development Editor / Win64** target in Visual Studio 2022.
+
+Build one engine version at a time. If `MarketplaceRules.dll` is in use, wait for other UE builds to finish and retry. The `Host` folder contains temporary build files. Keep only the generated plugin for installation. Build logs and binaries may contain local paths, so review them before sharing.

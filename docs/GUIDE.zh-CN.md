@@ -2,35 +2,50 @@
 
 [返回首页](../README.zh-CN.md) · [English](GUIDE.md) · V0.1 Beta · UE5 编辑器
 
-**从你自己的工程开始。** 下载包提供插件和一套可直接使用的三层材质。打开一张平时就能看清物体的关卡，给一个立方体赋上模板材质，先画出一笔，再把相同的接法用到自己的模型上。
-
 [安装插件](#安装插件) · [画出第一笔](#画出第一笔) · [接自己的母材质](#接自己的母材质) · [替换原有顶点色](#替换原有顶点色) · [笔刷与保存](#笔刷与保存) · [常见问题](#常见问题)
 
 ## 安装插件
 
-**[绿色按钮下载的 main 压缩包](https://github.com/YVI-Industries/VertexColorPaint/archive/refs/heads/main.zip)、Git 拉取和 v0.1 Beta 发布页的压缩包都包含源码和材质，都需要本地编译。** 编译脚本随 `main` 分支提供。旧包里找不到脚本时，请下载上面的 main 压缩包。UE 5.5.4、5.6.1、5.8.4 是已测试的编辑器版本。
+**只想在 UE 里画画？** 在 UE 的「帮助 → 关于虚幻引擎」里查看版本号，按下表选一个 ZIP。仅供 Windows 64 位编辑器使用。
 
-1. 关闭 UE。在 Visual Studio Installer 里为 Visual Studio 2022 安装「使用 C++ 的游戏开发」，包含与引擎匹配的 MSVC v143 和 Windows SDK。把整个 ZIP 解压到工程外的本地短路径。
-2. **纯蓝图和 C++ 工程都可以这样做**。双击 README 旁边的 `Build-Win64.cmd`。粘贴 UE 安装目录的完整路径，选打开后能看见 `Engine` 的那一级，例如 `UE_5.8`，按回车。脚本调用 UE 自带的 `Build.bat` 在新目录里编译 Win64 编辑器插件，不会改动工程。等到看到 `SUCCESS` 和输出路径再继续。如果失败，请查看日志中第一条编译错误，跳过未完成的产物。
-3. 在工程的 `.uproject` 文件旁找到或新建 `Plugins` 文件夹。按刚才打印的路径，只把 **`Build-…/VertexColorPaint`** 这个文件夹复制到 `Plugins` 中。跳过 `Host` 和脚本旁的同名源码目录。纯蓝图工程无需添加 C++ 类。
-   - **C++ 工程的另一种做法**。可以跳过脚本，把源码目录 `VertexColorPaint` 复制进 `Plugins`。重新生成工程文件，用 Visual Studio 2022 编译项目的 **Development Editor / Win64** 目标。
-4. 只安装一份。编译后按下图核对目录。如果 UE 提示模块缺失或版本不匹配，请用打开工程的那套 UE 重新编译。脚本只构建编辑器版本。
+| 你的 UE 版本 | Windows 64 位编辑器 |
+|---|---|
+| UE 5.8.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.8.4-Win64.zip)** |
+| UE 5.6.1 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.6.1-Win64.zip)** |
+| UE 5.5.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.5.4-Win64.zip)** |
+
+### 1 · 解压到「下载」
+
+关闭 UE。以 UE 5.8.4 为例，下载到的文件名应该是 **`VertexColorPaint-v0.1-beta-UE5.8.4-Win64.zip`**。
+
+右键 ZIP → **全部解压缩** → 保留默认位置 → **提取**。打开解压出来的文件夹，找到 **`VertexColorPaint`**。打开它能看见 `VertexColorPaint.uplugin`、`Binaries` 和 `Content`。返回上一级，复制整个 **`VertexColorPaint`** 文件夹。
+
+> 如果看见的是 `Build-Win64.cmd`，你下载了源码包。回到上面的表格选对应的版本，无需运行脚本。
+
+### 2 · 粘贴到自己的工程
+
+找到平时双击打开工程的文件，例如 `MyGame.uproject`。在它旁边打开或新建 **`Plugins`**，把刚才复制的文件夹粘贴进去。保持 UE 安装目录里的 `Engine/Plugins` 不变。
 
 ```text
-你的工程/
-├── 你的工程.uproject
-└── Plugins/
-    └── VertexColorPaint/
+MyGame
+├── MyGame.uproject
+├── Content
+└── Plugins                          ← 没有就新建
+    └── VertexColorPaint             ← 把整个文件夹放在这里
         ├── VertexColorPaint.uplugin
-        ├── Binaries/Win64/UnrealEditor-VertexColorPaint.dll
-        ├── Content/
-        └── Source/
+        ├── Binaries
+        ├── Content
+        └── LICENSE.txt
 ```
 
-5. 打开工程，进入 **编辑 → 插件**，确认 **Vertex Color Paint** 和引擎自带的 **Mesh Painting** 均已启用，按提示重启。无需开启虚拟纹理或 RVT。
-6. 在内容浏览器的**设置**中打开**显示插件内容**。从插件内容根目录搜索 `M_ThreeLayers`。如果只在项目 Content 子文件夹中搜索，可能看不到它。
+**检查一下**　打开 `Plugins → VertexColorPaint` 应该马上看见 `VertexColorPaint.uplugin`。如果还要点进一层版本号或同名文件夹，就多套了一层。更新插件时，先把旧版备份到工程外，工程里只留一份。
 
-一次只编译一个引擎版本。如果提示 `MarketplaceRules.dll` 正被占用，等其他 UE 编译结束后再试。`Host` 是编译用的临时目录，安装只需生成的插件。日志和编译产物可能包含本机路径，对外分享前请检查。
+### 3 · 在 UE 中启用
+
+1. 双击工程文件，打开 **编辑 → 插件**。搜索并启用 **Vertex Color Paint** 和 **Mesh Painting**，按提示重启。
+2. 在内容浏览器的 **设置** 中打开 **显示插件内容**，从插件内容根目录搜索 `M_ThreeLayers`。找到这个材质，就可以跟着下图试画了。
+
+如果出现「模块缺失」或「使用其他版本生成」，先核对下载的版本和文件夹层级。不同的 UE 构建可能不兼容，尤其是自行编译的引擎。没有对应版本时可请开发者按文末的[源码说明](#build-source)编译。
 
 ## 画出第一笔
 
@@ -124,3 +139,16 @@
 | 场景很暗 | 先看普通物体是否正常受光。可用 [UE 无光照视图](https://dev.epicgames.com/documentation/en-us/unreal-engine/viewport-modes-in-unreal-engine)（Alt + 3）排查底色，再回到正常灯光下看材质 |
 | 只看到红绿蓝，或预览有颜色但实际材质不变 | 关闭示例色预览。确认对应通道真正接到材质输出，底层和效果层有明显差异，当前槽使用的是刚才编辑的材质 |
 | 重开后笔迹不见了 | 检查保存的是控制器所在关卡、控制器已加载且启用。替换模型或改变拓扑可能导致旧笔迹暂停显示 |
+
+<a id="build-source"></a>
+
+## 开发者 · 从源码编译
+
+需要修改代码或使用其他构建时，选绿色「代码 → 下载 ZIP」获取 [VertexColorPaint-main.zip](https://github.com/YVI-Industries/VertexColorPaint/archive/refs/heads/main.zip)，也可以用 Git 克隆。旧版发布页里的 GitHub 源码附件可能没有编译脚本。
+
+1. 关闭 UE。在 Visual Studio Installer 里为 Visual Studio 2022 安装「使用 C++ 的游戏开发」，包含与引擎匹配的 MSVC v143 和 Windows SDK。把整个 ZIP 解压到工程外的本地短路径。
+2. **纯蓝图和 C++ 工程都可以这样做**。双击 README 旁边的 `Build-Win64.cmd`。粘贴 UE 安装目录的完整路径，选打开后能看见 `Engine` 的那一级，例如 `UE_5.8`，按回车。脚本调用 UE 自带的 `Build.bat` 在新目录里编译 Win64 编辑器插件，不会改动工程。等到看到 `SUCCESS` 和输出路径再继续。如果失败，请查看日志中第一条编译错误，跳过未完成的产物。
+3. 在工程的 `.uproject` 文件旁找到或新建 `Plugins` 文件夹。按刚才打印的路径，只把 **`Build-…/VertexColorPaint`** 这个文件夹复制到 `Plugins` 中。跳过 `Host` 和脚本旁的同名源码目录。纯蓝图工程无需添加 C++ 类。
+   - **C++ 工程的另一种做法**。可以跳过脚本，把源码目录 `VertexColorPaint` 复制进 `Plugins`。重新生成工程文件，用 Visual Studio 2022 编译项目的 **Development Editor / Win64** 目标。
+
+一次只编译一个引擎版本。如果提示 `MarketplaceRules.dll` 正被占用，等其他 UE 编译结束后再试。`Host` 是编译用的临时目录，安装只需生成的插件。日志和编译产物可能包含本机路径，对外分享前请检查。

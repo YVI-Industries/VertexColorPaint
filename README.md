@@ -2,9 +2,27 @@
 
 **English** · [简体中文](README.zh-CN.md) · [User guide](docs/GUIDE.md) · [Design decisions](docs/DESIGN.md) · [References](docs/REFERENCES.md) · [Test results](TESTS.md)
 
-> [!IMPORTANT]
-> **Code → Download ZIP and Git clones contain source. Build once before opening UE.** No precompiled DLLs are included.
-> On Windows, extract the ZIP and run [Build-Win64.cmd](Build-Win64.cmd) with the UE C++ tools installed. Works with Blueprint-only projects. [Installation steps](docs/GUIDE.md#install) · [中文安装说明](docs/GUIDE.zh-CN.md#安装插件)
+## Download for Windows · V0.1 Beta
+
+**Choose the row matching your UE version.** Works with Blueprint projects. No Visual Studio or build script required.
+
+| Your UE version | Windows 64-bit editor |
+|---|---|
+| UE 5.8.4 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.8.4-Win64.zip)** |
+| UE 5.6.1 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.6.1-Win64.zip)** |
+| UE 5.5.4 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.5.4-Win64.zip)** |
+
+**Where do I put it?**
+
+1. Close UE. Right-click the ZIP in Downloads and choose **Extract All**.
+2. Copy the extracted **`VertexColorPaint`** folder into **`Plugins`** beside your project's `.uproject` file. Create `Plugins` if it is missing.
+3. Open the project. Under **Edit → Plugins**, enable **Vertex Color Paint** and **Mesh Painting**. Restart if prompted. Open **Selection Mode → Vertex Color Paint** in the upper left.
+
+[Check the folder layout](docs/GUIDE.md#install) · [Paint your first stroke](docs/GUIDE.md#first-stroke)
+
+> **Modifying the plugin?** Use the green **Code → Download ZIP** button or Git clone. [Build from source](docs/GUIDE.md#build-source)
+>
+> If you have `VertexColorPaint-main.zip`, you have the source. To start painting, download your version above.
 
 [YUCHEN VIRTUAL INDUSTRIES](https://github.com/YVI-Industries) · [MIT License](LICENSE)
 
@@ -34,17 +52,16 @@ Mask resolution controls detail, so a stroke can vary between vertices. Read the
 
 ## Try it on two cubes
 
-1. Close the editor. Follow [Install](docs/GUIDE.md#install) to build for your own UE installation. For Blueprint projects, copy the generated `Build-…/VertexColorPaint` folder into your project's `Plugins` folder. C++ users can instead build the source in their project.
-2. Check for `YourProject/Plugins/VertexColorPaint/VertexColorPaint.uplugin` and `Binaries/Win64/UnrealEditor-VertexColorPaint.dll` inside the plugin. Keep only one copy and leave Content in place.
-3. Launch the editor. In Plugins, check **Vertex Color Paint** and the built-in **Mesh Painting** dependency. Restart if prompted. The tool follows the editor language at startup, with Chinese and English UI.
-4. In Content Browser settings, turn on **Show Plugin Content**. Search for `M_ThreeLayers` and assign it to two ordinary static mesh cubes.
+1. Choose your version from the download table above and [check the folder layout](docs/GUIDE.md#install).
+2. Launch the editor. In Plugins, check **Vertex Color Paint** and the built-in **Mesh Painting** dependency. Restart if prompted. The tool follows the editor language at startup, with Chinese and English UI.
+3. In Content Browser settings, turn on **Show Plugin Content**. Search for `M_ThreeLayers` and assign it to two ordinary static mesh cubes.
 
 **Upper-left mode menu → Vertex Color Paint**. Check for “Activate Mode: Vertex Color Paint” on hover. The example shows Shift + 9. Use the shortcut shown in your editor.
 
 ![Illustrated guide to the Vertex Color Paint menu and its tooltip](docs/mode-menu.svg)
 
-5. Choose **Vertex Color Paint** in the editor mode menu. Select R or G in the panel, then drag with the left mouse button on one cube. Check that the other cube stays unchanged. Choose A and paint to restore the base. Save the level that owns the paint controller.
-6. Turn off **Preview painted masks in RGB** to see the actual material. If nothing changes, check the active material slot, the selection filter and whether the mesh has finished compiling.
+4. Choose **Vertex Color Paint** in the editor mode menu. Select R or G in the panel, then drag with the left mouse button on one cube. Check that the other cube stays unchanged. Choose A and paint to restore the base. Save the level that owns the paint controller.
+5. Turn off **Preview painted masks in RGB** to see the actual material. If nothing changes, check the active material slot, the selection filter and whether the mesh has finished compiling.
 
 The mode reuses a loaded controller or creates **Vertex Color Paint Data** in the persistent level. Keep one enabled controller per world. If it is in a sublevel, load, show and unlock that level. No Level Blueprint wiring or per-object setup is needed.
 
