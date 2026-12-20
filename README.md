@@ -103,7 +103,7 @@ We hope the next artist with a similar problem can build on this work. We welcom
 
 Defined the creative requirements, designed the brush interaction and workflow, tested the tool in real scenes and guided each iteration through hands-on feedback.
 
-**AI technical collaborator · OpenAI Codex**
+**AI technical collaborator · [OpenAI Codex](https://github.com/codex)**
 
 Assisted with research, algorithm design, C++ plugin development, HLSL, debugging, performance improvements, automated checks across engine versions and bilingual documentation.
 
