@@ -2,12 +2,15 @@
 #include "Internationalization/Internationalization.h"
 #include "Internationalization/Culture.h"
 #include "Modules/ModuleManager.h"
+#include "UObject/CoreRedirects.h"
 #include "Engine/Engine.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "Engine/Level.h"
+#include "Misc/PackageName.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "RHI.h"
 #include "MaskCache.h"
@@ -18,6 +21,11 @@
 #include "AssetCompilingManager.h"
 #include "UObject/ObjectSaveContext.h"
 #include "Editor.h"
+#include "EditorLevelUtils.h"
+#include "Editor/UnrealEdEngine.h"
+#include "UnrealEdGlobals.h"
+#include "Engine/Selection.h"
+#include "Containers/Ticker.h"
 #include "EditorModeManager.h"
 #include "EditorModeRegistry.h"
 #include "EditorModes.h"
@@ -29,6 +37,8 @@
 #include "IDetailPropertyRow.h"
 #include "PropertyHandle.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SCheckBox.h"
+#include "VCPBlend.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Widgets/SBoxPanel.h"
 #include "LevelUtils.h"
@@ -44,6 +54,7 @@
 #include "ScopedTransaction.h"
 #include "SceneManagement.h"
 #include "SceneView.h"
+#include "BrushOverlay.h"
 #include "Engine/Engine.h"
 #endif
 
@@ -57,9 +68,22 @@ static bool VCPChinese()
 
 namespace VCPScene
 {
-    const FName OriginName("VCP_GridOrigin_v3");
-    const FName DataName("VCP_SurfaceDabs_v2");
-    const FName CountName("VCP_SurfaceCount_v2");
+    // The surface function shipped with two parameter namespaces but one atlas layout.
+    struct FMaskParameters
+    {
+        FName Origin,Data,Count;
+        bool Matches(UMaterialInterface* Material) const
+        {
+            float Value=0;
+            UTexture* Tex=nullptr;
+            return Material->GetScalarParameterValue(FHashedMaterialParameterInfo(Count),Value)
+                && Material->GetTextureParameterValue(FHashedMaterialParameterInfo(Data),Tex);
+        }
+    };
+    const FMaskParameters Parameters[]={
+        {TEXT("VCP_GridOrigin_v3"),TEXT("VCP_SurfaceDabs_v2"),TEXT("VCP_SurfaceCount_v2")},
+        {TEXT("ZZZ_GridOrigin_v3"),TEXT("ZZZ_SurfaceDabs_v2"),TEXT("ZZZ_SurfaceCount_v2")}
+    };
 #if WITH_EDITOR
     const FName Mode("EM_VCPScenePainter");
     TWeakObjectPtr<AVCPSurfacePainter> ActiveScenePainter;
@@ -77,10 +101,9 @@ AVCPSurfacePainter::AVCPSurfacePainter()
 }
 bool AVCPSurfacePainter::AcceptsMask(UMaterialInterface* Material)
 {
-    float Count=0;
-    UTexture* Tex=nullptr;
-    return IsValid(Material) && Material->GetScalarParameterValue(FHashedMaterialParameterInfo(CountName),Count)
-        && Material->GetTextureParameterValue(FHashedMaterialParameterInfo(DataName),Tex);
+    if(!IsValid(Material))return false;
+    for(const auto& Names:VCPScene::Parameters)if(Names.Matches(Material))return true;
+    return false;
 }
 
 void FVCPSceneBinding::Restore(bool bRetain)
@@ -112,10 +135,27 @@ void FVCPSceneBinding::Display(const FVCPSceneLayer& Layer,AActor* Owner,UMateri
         auto* Base=C->GetMaterial(I);
         if(Instances[I] && Base==Instances[I]){HasSlot=true;continue;}
         Instances[I]=nullptr;
+        auto* Painter=CastChecked<AVCPSurfacePainter>(Owner);
+        UMaterialInterface* Original=C->OverrideMaterials.IsValidIndex(I)?C->OverrideMaterials[I].Get():nullptr;
+        if(auto* Previous=Cast<UMaterialInstanceDynamic>(Base))
+        {
+            if(const auto* Remembered=Painter->PreviewOverrides.Find(Previous))
+            {
+                Original=Remembered->Get();
+                Base=Original?Original:C->GetStaticMesh()->GetMaterial(I);
+            }
+        }
         if(!AVCPSurfacePainter::AcceptsMask(Base))continue;
-        Overrides[I]=C->OverrideMaterials.IsValidIndex(I)?C->OverrideMaterials[I].Get():nullptr;
-        auto* MID=UMaterialInstanceDynamic::Create(Preview?Preview:Base,Owner);
-        MID->SetFlags(RF_Transient|RF_DuplicateTransient);
+        Overrides[I]=Original;
+        // A dynamic instance cannot be the parent of a second dynamic instance.
+        auto* DynamicBase=Cast<UMaterialInstanceDynamic>(Base);
+        if(DynamicBase)Base=DynamicBase->Parent.Get();
+        if(!Base || Base->IsA<UMaterialInstanceDynamic>())continue;
+        // Never let a material slot retain a controller (and its world) in another map.
+        auto* MID=UMaterialInstanceDynamic::Create(Preview?Preview:Base,C);
+        MID->SetFlags(RF_Transient|RF_DuplicateTransient|RF_TextExportTransient);
+        Painter->PreviewOverrides.Add(MID,Original);
+        if(DynamicBase && !Preview)MID->CopyParameterOverrides(DynamicBase);
         Instances[I]=MID;
         HasSlot=true;
     }
@@ -130,20 +170,318 @@ void FVCPSceneBinding::Display(const FVCPSceneLayer& Layer,AActor* Owner,UMateri
     for(int I=0;I<Instances.Num();++I)
         if(auto* MID=Instances[I].Get())
         {
-            if(Texture)MID->SetTextureParameterValue(DataName,Texture);
-            // Retain the existing scalar parameter GUID. Zero means an unpainted material.
-            MID->SetVectorParameterValue(OriginName,FLinearColor(Cache->Origin.X,Cache->Origin.Y,Cache->Origin.Z,0.f));
-            MID->SetScalarParameterValue(CountName,Cache->Scale);
+            // A legacy slot can use a current preview MID. Consult the actual destination.
+            for(const auto& Names:VCPScene::Parameters)
+            {
+                if(!Names.Matches(MID))continue;
+                if(Texture)MID->SetTextureParameterValue(Names.Data,Texture);
+                MID->SetVectorParameterValue(Names.Origin,FLinearColor(Cache->Origin.X,Cache->Origin.Y,Cache->Origin.Z,0.f));
+                MID->SetScalarParameterValue(Names.Count,Cache->Scale);
+            }
             if(C->GetMaterial(I)!=MID)C->SetMaterial(I,MID);
         }
 }
 
 #if WITH_EDITOR
+namespace VCPScene
+{
+    static TArray<AVCPSurfacePainter*> Controllers(UWorld* World)
+    {
+        TArray<AVCPSurfacePainter*> Result;
+        if(World)
+            for(TActorIterator<AVCPSurfacePainter> It(World,AVCPSurfacePainter::StaticClass(),EActorIteratorFlags::SkipPendingKill);It;++It)
+                if(!It->bIsEditorPreviewActor && IsValid(*It) && It->GetLevel())Result.Add(*It);
+        return Result;
+    }
+    static bool Editable(ULevel* Level)
+    {
+        return Level && FLevelUtils::IsLevelVisible(Level) && !FLevelUtils::IsLevelLocked(Level);
+    }
+    static AVCPSurfacePainter* CreatePainter(UWorld* World,ULevel* Level)
+    {
+        FActorSpawnParameters Params;
+        Params.OverrideLevel=Level;
+        Params.ObjectFlags|=RF_Transactional;
+        Level->Modify();
+        auto* Found=World->SpawnActor<AVCPSurfacePainter>(Params);
+        if(Found)
+        {
+            Found->SetActorLabel(VCP_LABEL("Vertex Color Paint Data","顶点色绘制数据"));
+            Found->MarkPackageDirty();
+        }
+        return Found;
+    }
+    static void RefreshVisible(UWorld* World)
+    {
+        // EditorDestroyWorld clears components before it closes the mode, while
+        // bIsTearingDown may still be false. Never reinstall the detached MIDs.
+        if(!World || World->bIsTearingDown || World->WorldType!=EWorldType::Editor)return;
+        for(auto* P:Controllers(World))
+            if(P->GetRootComponent() && P->GetRootComponent()->IsRegistered() &&
+               FLevelUtils::IsLevelVisible(P->GetLevel()))P->RefreshMasks();
+    }
+}
+// All transfer state is short-lived or weak. Never retain actors across map changes.
+struct FVCPTransfers
+{
+    using FPainter=AVCPSurfacePainter;
+    struct FMove
+    {
+        TWeakObjectPtr<FPainter> Source;
+        TWeakObjectPtr<ULevel> Destination;
+        FSoftObjectPath OldTarget;
+        FString Component;
+        uint32 Id;
+    };
+    TArray<FMove> Moves;
+    TMap<FName,TWeakObjectPtr<AActor>> Copies;
+    TSet<TWeakObjectPtr<FPainter>> Detached;
+    bool Installed=false;
+    bool Busy=false;
+    FTSTicker::FDelegateHandle Deferred;
+
+    void Install()
+    {
+        if(Installed || !GUnrealEd || !GEditor || IsRunningCommandlet())return;
+        Installed=true;
+        UEditorLevelUtils::OnMoveActorsToLevelEvent.AddRaw(this,&FVCPTransfers::Moving);
+        PRAGMA_DISABLE_DEPRECATION_WARNINGS
+        GEditor->OnFilterCopiedActors().AddRaw(this,&FVCPTransfers::Exporting);
+        PRAGMA_ENABLE_DEPRECATION_WARNINGS
+        GUnrealEd->OnPasteActorsEnd().AddRaw(this,&FVCPTransfers::Pasted);
+        FEditorDelegates::OnEditCopyActorsBegin.AddRaw(this,&FVCPTransfers::CopySelection);
+        FEditorDelegates::OnEditCopyActorsEnd.AddRaw(this,&FVCPTransfers::FinishCopy);
+        FEditorDelegates::OnEditPasteActorsEnd.AddRaw(this,&FVCPTransfers::PastedSelection);
+        FEditorDelegates::PreSaveWorldWithContext.AddRaw(this,&FVCPTransfers::BeforeSave);
+    }
+    void Uninstall()
+    {
+        if(!Installed)return;
+        FTSTicker::GetCoreTicker().RemoveTicker(Deferred);
+        RemoveMarkers();
+        UEditorLevelUtils::OnMoveActorsToLevelEvent.RemoveAll(this);
+        PRAGMA_DISABLE_DEPRECATION_WARNINGS
+        if(GEditor)GEditor->OnFilterCopiedActors().RemoveAll(this);
+        PRAGMA_ENABLE_DEPRECATION_WARNINGS
+        if(GUnrealEd)GUnrealEd->OnPasteActorsEnd().RemoveAll(this);
+        FEditorDelegates::OnEditCopyActorsBegin.RemoveAll(this);
+        FEditorDelegates::OnEditCopyActorsEnd.RemoveAll(this);
+        FEditorDelegates::OnEditPasteActorsEnd.RemoveAll(this);
+        FEditorDelegates::PreSaveWorldWithContext.RemoveAll(this);
+        Installed=false;
+    }
+
+    // Move and paste both run inside UE's actor transaction. Keep the original
+    // record until the replacement component has been matched unambiguously.
+    static bool Transfer(FPainter* From,const FSoftObjectPath& Path,UStaticMeshComponent* To,
+                         bool Copy,TSet<FPainter*>& Dirty)
+    {
+        if(!IsValid(From) || !IsValid(To) || !To->GetOwner() || From->GetWorld()!=To->GetWorld())return false;
+        auto* Level=To->GetOwner()->GetLevel();
+        if(!Editable(Level) || From->SaveDepth || (!Copy && !Editable(From->GetLevel())))return false;
+        int32 I=From->PaintLayers.IndexOfByPredicate([&](const auto& L){return L.Target.ToSoftObjectPath()==Path;});
+        if(I<0 || !To->GetStaticMesh() || From->PaintLayers[I].Mesh!=To->GetStaticMesh())return false;
+        FPainter* Dest=nullptr;
+        for(auto* P:Controllers(From->GetWorld()))
+        {
+            if(P->GetDabCount(To)>0 && (P!=From || Copy || P->PaintLayers[I].Target.Get()!=To))return false;
+            if(P->GetLevel()==Level && (!Dest || (!Dest->bEnabled && P->bEnabled)))Dest=P;
+        }
+        if(!Dest)Dest=CreatePainter(From->GetWorld(),Level);
+        if(!Dest || Dest->SaveDepth || !From->PaintLayers.IsValidIndex(I))return false;
+        if(!Copy && From==Dest && From->PaintLayers[I].Target.Get()==To)return false;
+        if(!Copy)
+        {
+            From->Modify();
+            Dirty.Add(From);
+            if(From->Live.IsValidIndex(I))From->Live[I].Restore();
+        }
+        Dest->Modify();
+        Dirty.Add(Dest);
+        FVCPSceneLayer Data=From->PaintLayers[I];
+        Data.Target=To;
+        if(!Copy)
+        {
+            From->PaintLayers.RemoveAt(I);
+            if(From->Live.IsValidIndex(I))From->Live.RemoveAt(I);
+            From->Redo.Reset();
+        }
+        // Each controller has its own stroke counter. Preserve shared gesture IDs
+        // on moves, but never let undo of a copy erase strokes on the original.
+        int32 Last=INDEX_NONE;
+        for(auto& Dab:Data.Dabs)
+        {
+            if(Last!=Dab.Stroke)
+            {
+                Last=Dab.Stroke;
+                ++Dest->StrokeId;
+            }
+            Dab.Stroke=Dest->StrokeId;
+            if(Copy)Dab.Batch=0;
+        }
+        Dest->PaintLayers.Add(MoveTemp(Data));
+        Dest->Redo.Reset();
+        return true;
+    }
+    static void Refresh(const TSet<FPainter*>& Dirty)
+    {
+        for(auto* P:Dirty)if(IsValid(P))P->RefreshMasks();
+    }
+    void Rehome(UWorld* World)
+    {
+        if(Busy || !World || World->WorldType!=EWorldType::Editor || !GEditor || GEditor->PlayWorld || GIsTransacting)return;
+        TGuardValue<bool> Guard(Busy,true);
+        TUniquePtr<FScopedTransaction> Transaction;
+        TSet<FPainter*> Dirty;
+        for(auto* P:Controllers(World))
+        {
+            if(!P->bEnabled || !Editable(P->GetLevel()))continue;
+            for(int32 I=P->PaintLayers.Num()-1;I>=0;--I)
+            {
+                auto* C=P->PaintLayers[I].Target.Get();
+                if(!C || !C->GetOwner() || C->GetWorld()!=World || C->GetOwner()->GetLevel()==P->GetLevel() ||
+                   !Editable(C->GetOwner()->GetLevel()))continue;
+                if(!Transaction)Transaction=MakeUnique<FScopedTransaction>(FText::FromString(
+                    VCP_LABEL("Move existing paint to mesh levels","将已有笔迹移至模型所在关卡")));
+                const auto Path=P->PaintLayers[I].Target.ToSoftObjectPath();
+                Transfer(P,Path,C,false,Dirty);
+            }
+        }
+        Refresh(Dirty);
+    }
+    void Schedule()
+    {
+        if(Deferred.IsValid())return;
+        Deferred=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateRaw(this,&FVCPTransfers::Flush));
+    }
+    bool Flush(float)
+    {
+        Deferred.Reset();
+        Moves.Reset();
+        FinishCopy();
+        return false;
+    }
+    void RemoveMarkers()
+    {
+        for(auto It=Copies.CreateIterator();It;++It)
+        {
+            if(auto* A=It.Value().Get())A->Tags.Remove(It.Key());
+            else It.RemoveCurrent();
+        }
+    }
+    void BeforeSave(UWorld*,FObjectPreSaveContext){RemoveMarkers();}
+    void FinishCopy()
+    {
+        RemoveMarkers();
+        auto Pending=MoveTemp(Detached);
+        for(auto Weak:Pending)if(auto* P=Weak.Get())P->RefreshMasks();
+    }
+    void Moving(const TArray<AActor*>& Actors,const ULevel* Destination)
+    {
+        Moves.Reset();
+        if(!Destination || Busy)return;
+        for(auto* P:Controllers(Destination->GetWorld()))
+        {
+            for(int32 I=0;I<P->PaintLayers.Num();++I)
+            {
+                const auto& L=P->PaintLayers[I];
+                auto* C=L.Target.Get();
+                auto* A=C?C->GetOwner():nullptr;
+                if(!A || !Actors.Contains(A) || A->CopyPasteId==uint32(INDEX_NONE))continue;
+                P->Modify();
+                Moves.Add(FMove{P,const_cast<ULevel*>(Destination),L.Target.ToSoftObjectPath(),C->GetPathName(A),A->CopyPasteId});
+                if(P->Live.IsValidIndex(I))P->Live[I].Restore(true);
+                Detached.Add(P);
+            }
+        }
+        if(Moves.Num())Schedule();
+    }
+    void CopySelection()
+    {
+        TArray<AActor*> Selected;
+        if(GEditor)GEditor->GetSelectedActors()->GetSelectedObjects<AActor>(Selected);
+        Exporting(Selected);
+    }
+    void Exporting(TArray<AActor*>& Actors)
+    {
+        if(Busy || Actors.IsEmpty() || !Actors[0])return;
+        UWorld* World=Actors[0]->GetWorld();
+        if(!World || World->WorldType!=EWorldType::Editor)return;
+        for(auto* P:Controllers(World))
+        {
+            for(int32 I=0;I<P->PaintLayers.Num();++I)
+            {
+                auto* C=P->PaintLayers[I].Target.Get();
+                auto* A=C?C->GetOwner():nullptr;
+                if(!A || !Actors.Contains(A))continue;
+                if(Moves.ContainsByPredicate([&](const FMove& M){return M.Id==A->CopyPasteId;}))continue;
+                // A transient marker in the UE export identifies the exact source
+                // even for a selection of many instances of the same mesh.
+                const FName* Key=Copies.FindKey(TWeakObjectPtr<AActor>(A));
+                const FName Id=Key?*Key:FName(*(TEXT("VCP_Copy_")+FGuid::NewGuid().ToString(EGuidFormats::Digits)));
+                Copies.Add(Id,A);
+                A->Tags.AddUnique(Id);
+                if(P->Live.IsValidIndex(I))P->Live[I].Restore(true);
+                Detached.Add(P);
+                Schedule();
+            }
+        }
+    }
+    void PastedSelection()
+    {
+        TArray<AActor*> Selected;
+        if(GEditor)GEditor->GetSelectedActors()->GetSelectedObjects<AActor>(Selected);
+        Pasted(Selected);
+    }
+    void Pasted(const TArray<AActor*>& Actors)
+    {
+        if(Busy)return;
+        TGuardValue<bool> Guard(Busy,true);
+        TSet<FPainter*> Dirty;
+        for(auto* A:Actors)
+        {
+            if(!IsValid(A) || !A->GetWorld() || A->GetWorld()->WorldType!=EWorldType::Editor)continue;
+            for(const auto& M:Moves)
+            {
+                if(M.Id!=A->CopyPasteId || M.Destination.Get()!=A->GetLevel())continue;
+                auto* C=FindObject<UStaticMeshComponent>(A,*M.Component);
+                Transfer(M.Source.Get(),M.OldTarget,C,false,Dirty);
+            }
+            for(int32 K=A->Tags.Num()-1;K>=0;--K)
+            {
+                const auto* Weak=Copies.Find(A->Tags[K]);
+                if(!Weak)continue;
+                auto* Source=Weak->Get();
+                A->Tags.RemoveAt(K);
+                if(!Source || Source==A || Source->GetWorld()!=A->GetWorld())continue;
+                for(auto* P:Controllers(A->GetWorld()))
+                {
+                    const int32 Num=P->PaintLayers.Num();
+                    for(int32 I=0;I<Num;++I)
+                    {
+                        auto* C=P->PaintLayers[I].Target.Get();
+                        if(!C || C->GetOwner()!=Source)continue;
+                        const auto Path=P->PaintLayers[I].Target.ToSoftObjectPath();
+                        Transfer(P,Path,FindObject<UStaticMeshComponent>(A,*C->GetPathName(Source)),true,Dirty);
+                    }
+                }
+            }
+        }
+        Moves.Reset();
+        for(auto* P:Dirty)Detached.Remove(P);
+        FinishCopy();
+        Refresh(Dirty);
+    }
+};
+static FVCPTransfers Transfers;
+
 struct FVCPPicker
 {
     TMap<TWeakObjectPtr<UStaticMesh>,TSharedPtr<FVCPSurfaceIndex>> Accel;
     TArray<TWeakObjectPtr<UStaticMeshComponent>> Candidates;
     TWeakObjectPtr<UStaticMeshComponent> First,Previous;
+    TSet<TWeakObjectPtr<AVCPSurfacePainter>> Touched;
+    int64 Batch=0;
     bool Gathered=false;
     void AddActor(AActor* A)
     {
@@ -232,22 +570,30 @@ void AVCPSurfacePainter::Stats()
     int32 Num=0,Shown=0;
     for(const auto& L:PaintLayers)Num+=L.Dabs.Num();
     for(const auto& B:Live)if(B.Instances.ContainsByPredicate([](const auto& M){return M!=nullptr;}))++Shown;
-    Status=(VCPChinese()?FString::Printf(TEXT("已画 %d 个模型    显示 %d    历史 %d 点"),PaintLayers.Num(),Shown,Num):FString::Printf(TEXT("Painted %d    Visible %d    Samples %d"),PaintLayers.Num(),Shown,Num));
+    Status=(GetLevel()?FPackageName::GetShortName(GetLevel()->GetOutermost()->GetName()):FString())+TEXT(" | ")+(VCPChinese()?FString::Printf(TEXT("已画 %d 个模型    显示 %d    历史 %d 点"),PaintLayers.Num(),Shown,Num):FString::Printf(TEXT("Painted %d    Visible %d    Samples %d"),PaintLayers.Num(),Shown,Num));
 }
 void AVCPSurfacePainter::Rebind(int32 I)
 {
-    if(!bEnabled || !PaintLayers.IsValidIndex(I))return;
+    if(!bEnabled || !PaintLayers.IsValidIndex(I) || !GetWorld() || GetWorld()->bIsTearingDown ||
+       !GetRootComponent() || !GetRootComponent()->IsRegistered())return;
     if(Live.Num()<PaintLayers.Num())Live.SetNum(PaintLayers.Num());
     UMaterialInterface* Preview=nullptr;
 #if WITH_EDITOR
-    if(bPreviewMask && !GetWorld()->IsGameWorld())
+    const auto* Panel=ActiveScenePainter.Get();
+    const bool PreviewOn=(Panel && Panel->GetWorld()==GetWorld())?Panel->bPreviewMask:bPreviewMask;
+    if(PreviewOn && !GetWorld()->IsGameWorld())
         Preview=LoadObject<UMaterialInterface>(nullptr,TEXT("/VertexColorPaint/M_BrushPreview.M_BrushPreview"));
 #endif
     Live[I].Display(PaintLayers[I],this,Preview);
 }
 void AVCPSurfacePainter::RefreshMasks()
 {
+    if(bRefreshingMasks)return;
+    TGuardValue<bool> RefreshGuard(bRefreshingMasks,true);
+    for(auto It=PreviewOverrides.CreateIterator();It;++It)
+        if(!It.Key().IsValid())It.RemoveCurrent();
     RestoreAll(true);
+    if(!GetWorld() || GetWorld()->bIsTearingDown || !GetRootComponent() || !GetRootComponent()->IsRegistered())return;
 #if WITH_EDITOR
     if(!Picker)Picker=MakeShared<FVCPPicker>();
     Picker->Accel.Reset();
@@ -293,10 +639,12 @@ void AVCPSurfacePainter::RefreshMasks()
         Ready.Add(I);
     }
     // All mesh reads, textures and dynamic materials stay on the game thread.
+    const bool bPrepareUpload=FApp::CanEverRender();
     ParallelFor(Ready.Num(),[&](int32 N)
     {
         const int32 I=Ready[N];
         Live[I].Cache->Apply(PaintLayers[I],false);
+        if(bPrepareUpload)Live[I].Cache->PrepareInitialUpload();
     });
     for(int32 I:Ready)Rebind(I);
     Stats();
@@ -311,6 +659,7 @@ void AVCPSurfacePainter::PostRegisterAllComponents()
     if(!FEditorDelegates::PreSaveWorldWithContext.IsBoundToObject(this))
     {
         FAssetCompilingManager::Get().OnAssetPostCompileEvent().AddUObject(this,&AVCPSurfacePainter::Compiled);
+        if(GetWorld()->WorldType==EWorldType::Editor)Transfers.Install();
         FEditorDelegates::PreSaveWorldWithContext.AddUObject(this,&AVCPSurfacePainter::BeforeSave);
         FEditorDelegates::PostSaveWorldWithContext.AddUObject(this,&AVCPSurfacePainter::AfterSave);
         FEditorDelegates::PreSaveExternalActors.AddUObject(this,&AVCPSurfacePainter::SavingActors);
@@ -328,6 +677,7 @@ void AVCPSurfacePainter::ShutdownPainter(bool bRetain)
     if(GetWorld())GetWorld()->OnLevelsChanged().RemoveAll(this);
 #if WITH_EDITOR
     FAssetCompilingManager::Get().OnAssetPostCompileEvent().RemoveAll(this);
+
     FEditorDelegates::PreSaveWorldWithContext.RemoveAll(this);
     FEditorDelegates::PostSaveWorldWithContext.RemoveAll(this);
     FEditorDelegates::PreSaveExternalActors.RemoveAll(this);
@@ -350,11 +700,11 @@ void AVCPSurfacePainter::BeforeSave(UWorld* W,FObjectPreSaveContext){SavingActor
 void AVCPSurfacePainter::AfterSave(UWorld* W,FObjectPostSaveContext){SavedActors(W);}
 void AVCPSurfacePainter::SavingActors(UWorld* W)
 {
-    if(W && W->GetWorld()==GetWorld() && ++SaveDepth==1)RestoreAll(true);
+    if(W && (W==GetWorld() || W==GetLevel()->GetOuter() || (W->PersistentLevel && W->PersistentLevel->GetWorld()==GetWorld())) && ++SaveDepth==1)RestoreAll(true);
 }
 void AVCPSurfacePainter::SavedActors(UWorld* W)
 {
-    if(W && W->GetWorld()==GetWorld() && SaveDepth>0 && --SaveDepth==0)RefreshMasks();
+    if(W && (W==GetWorld() || W==GetLevel()->GetOuter() || (W->PersistentLevel && W->PersistentLevel->GetWorld()==GetWorld())) && SaveDepth>0 && --SaveDepth==0)RefreshMasks();
 }
 void AVCPSurfacePainter::PreEditUndo(){RestoreAll(true);Super::PreEditUndo();}
 void AVCPSurfacePainter::PostEditUndo(){Super::PostEditUndo();if(IsValid(this) && GetWorld())RefreshMasks();}
@@ -363,7 +713,9 @@ void AVCPSurfacePainter::PostEditChangeProperty(FPropertyChangedEvent& E)
     Super::PostEditChangeProperty(E);
     if(IsValid(this) && !IsTemplate() && GetWorld())
     {
-        if(E.GetPropertyName()==GET_MEMBER_NAME_CHECKED(AVCPSurfacePainter,bEnabled) ||
+        if(ActiveScenePainter.Get()==this && E.GetPropertyName()==GET_MEMBER_NAME_CHECKED(AVCPSurfacePainter,bPreviewMask))
+            RefreshVisible(GetWorld());
+        else if(E.GetPropertyName()==GET_MEMBER_NAME_CHECKED(AVCPSurfacePainter,bEnabled) ||
            E.GetPropertyName()==GET_MEMBER_NAME_CHECKED(AVCPSurfacePainter,bPreviewMask))RefreshMasks();
     }
 }
@@ -420,7 +772,8 @@ void AVCPSurfacePainter::SwapBrushChannels()
 }
 bool AVCPSurfacePainter::PaintSample(FVector O,FVector D,bool Erase,bool ContinueStroke,bool Flow)
 {
-    if(!bEnabled || !GetWorld() || SaveDepth>0 || Strength<=0)return false;
+    if(!bEnabled || !GetWorld() || SaveDepth>0 || Strength<=0 || GetWorld()->bIsTearingDown ||
+       !GetRootComponent() || !GetRootComponent()->IsRegistered())return false;
     if(!Picker)Picker=MakeShared<FVCPPicker>();
     if(!ContinueStroke)
     {
@@ -434,13 +787,42 @@ bool AVCPSurfacePainter::PaintSample(FVector O,FVector D,bool Erase,bool Continu
     {
         Picker->Previous.Reset();return false;
     }
-    int32 I=PaintLayers.IndexOfByPredicate([C](const auto& L){return L.Target.Get()==C;});
+    // Existing soft references take precedence, including legacy cross-level paintings.
+    // Never route data by the level currently highlighted in the Levels panel.
+    auto* TargetLevel=C->GetOwner()->GetLevel();
+    const auto All=Controllers(GetWorld());
+    AVCPSurfacePainter* Dest=nullptr;
+    AVCPSurfacePainter* Local=nullptr;
+    int32 I=INDEX_NONE;
+    for(auto* P:All)
+    {
+        if(P->GetLevel()==TargetLevel && (!Local || (!Local->bEnabled && P->bEnabled)))Local=P;
+        const int32 Index=P->PaintLayers.IndexOfByPredicate([C](const auto& L){return L.Target.Get()==C;});
+        if(Index==INDEX_NONE)continue;
+        if(Dest)
+        {
+            Status=VCP_LABEL("Two records for this mesh. No changes made.","同一模型有两份绘制记录，已暂停写入");
+            Picker->Previous.Reset();return false;
+        }
+        Dest=P;I=Index;
+    }
+    if(!Dest)Dest=Local;
     const EVCPMaskChannel Active=EffectiveChannel(Erase);
     const bool Restore=Active==EVCPMaskChannel::A;
     const bool Removing=Erase || Restore;
     const int32 TargetValue=Removing?0:255;
     if(I<0 && TargetValue==0){Picker->Previous.Reset();return false;}
-    const bool NewStroke=!ContinueStroke || !Picker->First.IsValid();
+    if(!Editable(TargetLevel) || (Dest && (!Dest->bEnabled || Dest->SaveDepth || !Editable(Dest->GetLevel()))))
+    {
+        Status=VCP_LABEL("Check level visibility, locks and mask enablement.","请检查模型和绘制数据所在关卡的显示、锁定及遮罩启用状态");
+        Picker->Previous.Reset();return false;
+    }
+    if(!Dest)Dest=CreatePainter(GetWorld(),TargetLevel);
+    if(!Dest || !Dest->GetRootComponent() || !Dest->GetRootComponent()->IsRegistered())
+    {
+        Picker->Previous.Reset();return false;
+    }
+    const bool NewStroke=!ContinueStroke || !Picker->First.IsValid() || !Picker->Batch;
     const FVector3f AbsScale=FVector3f(C->GetComponentScale()).GetAbs().ComponentMax(FVector3f(.0001f));
     const FVector3f Metric=AbsScale/AbsScale.GetMax();
     M.Radius=FMath::Max(.1f,Radius)/AbsScale.GetMax();
@@ -448,7 +830,7 @@ bool AVCPSurfacePainter::PaintSample(FVector O,FVector D,bool Erase,bool Continu
     M.Weight=FMath::Square(FMath::Clamp(Strength,.0f,1.f))*(Removing?-1:1);
     if(I>=0)
     {
-        const auto& L=PaintLayers[I];
+        const auto& L=Dest->PaintLayers[I];
         if(L.Mesh!=C->GetStaticMesh() || L.Hash!=Hash){Status=VCP_LABEL("Mesh or topology changed. Existing strokes kept. Painting paused.","模型或拓扑已改变，保留旧笔迹，暂停绘制");return false;}
         if(!NewStroke && Picker->Previous.Get()==C && L.Dabs.Num())
         {
@@ -466,32 +848,51 @@ bool AVCPSurfacePainter::PaintSample(FVector O,FVector D,bool Erase,bool Continu
     Sample.bRestoreAll=Restore;
     if(Restore)
     {
-        if(!Live.IsValidIndex(I) || !Live[I].Cache)RefreshMasks();
+        if(!Dest->Live.IsValidIndex(I) || !Dest->Live[I].Cache)Dest->RefreshMasks();
         bool HitInk=false;
-        if(Live.IsValidIndex(I) && Live[I].Cache && Live[I].Target.Get()==C)
+        if(Dest->Live.IsValidIndex(I) && Dest->Live[I].Cache && Dest->Live[I].Target.Get()==C)
         {
-            const auto& History=PaintLayers[I].Dabs;
-            Live[I].Cache->Stamp(Sample,History.Num()?&History.Last().Mark:nullptr,&HitInk);
+            const auto& History=Dest->PaintLayers[I].Dabs;
+            Dest->Live[I].Cache->Stamp(Sample,History.Num()?&History.Last().Mark:nullptr,&HitInk);
         }
         if(!HitInk){Picker->Previous.Reset();return false;}
     }
-    Modify();
-    if(NewStroke){++StrokeId;Picker->First=C;}
+    Dest->Modify();
+    if(NewStroke)
+    {
+        static int64 LastTime=0;
+        LastTime=FMath::Max(LastTime+1,FDateTime::UtcNow().GetTicks());
+        Picker->Batch=LastTime;
+        Picker->Touched.Reset();
+        Picker->First=C;
+        for(auto* P:All)if(!P->Redo.IsEmpty() && P->bEnabled && Editable(P->GetLevel()))
+        {
+            P->Modify();
+            P->Redo.Reset();
+        }
+    }
+    if(!Picker->Touched.Contains(Dest))
+    {
+        ++Dest->StrokeId;
+        Picker->Touched.Add(Dest);
+    }
+    Sample.Batch=Picker->Batch;
     Picker->Previous=C;
-    Redo.Reset();
+
     if(I<0)
     {
-        I=PaintLayers.AddDefaulted();
-        PaintLayers[I].Target=C;
-        PaintLayers[I].Mesh=C->GetStaticMesh();
-        PaintLayers[I].Hash=Hash;
-        auto& Changed=PaintLayers[I].Mesh->GetOnMeshChanged();
-        if(!Changed.IsBoundToObject(this))Changed.AddUObject(this,&AVCPSurfacePainter::GeometryChanged);
+        I=Dest->PaintLayers.AddDefaulted();
+        Dest->PaintLayers[I].Target=C;
+        Dest->PaintLayers[I].Mesh=C->GetStaticMesh();
+        Dest->PaintLayers[I].Hash=Hash;
+        auto& Changed=Dest->PaintLayers[I].Mesh->GetOnMeshChanged();
+        if(!Changed.IsBoundToObject(Dest))Changed.AddUObject(Dest,&AVCPSurfacePainter::GeometryChanged);
     }
-    Sample.Stroke=StrokeId;
-    PaintLayers[I].Dabs.Add(Sample);
-    Rebind(I);
-    Stats();
+    Sample.Stroke=Dest->StrokeId;
+    Dest->PaintLayers[I].Dabs.Add(Sample);
+    Dest->Rebind(I);
+    Dest->Stats();
+    if(Dest!=this)Status=Dest->Status;
     return true;
 }
 #endif
@@ -499,10 +900,71 @@ bool AVCPSurfacePainter::PaintSample(FVector O,FVector D,bool Erase,bool Continu
 void AVCPSurfacePainter::UndoStroke()
 {
 #if WITH_EDITOR
+    HistoryStep(false);
+#endif
+}
+void AVCPSurfacePainter::RedoStroke()
+{
+#if WITH_EDITOR
+    HistoryStep(true);
+#endif
+}
+#if WITH_EDITOR
+void AVCPSurfacePainter::HistoryStep(bool bForward)
+{
+    // Local stroke counters are independent, especially in imported maps. A zero
+    // batch is a legacy stroke and must never group unrelated level histories.
+    TArray<AVCPSurfacePainter*> Group;
+    int64 Best=0;
+    for(auto* P:Controllers(GetWorld()))
+    {
+        if(!P->bEnabled || !FLevelUtils::IsLevelVisible(P->GetLevel()))continue;
+        const FVCPSceneDab* Tail=nullptr;
+        if(bForward)
+        {
+            if(P->Redo.Num() && P->Redo.Last().Dabs.Num())Tail=&P->Redo.Last().Dabs[0];
+        }
+        else for(const auto& L:P->PaintLayers)
+            if(L.Dabs.Num() && (!Tail || L.Dabs.Last().Stroke>Tail->Stroke))Tail=&L.Dabs.Last();
+        if(!Tail)continue;
+        if(Group.IsEmpty() || (bForward?Tail->Batch<Best:Tail->Batch>Best) || (!Best && !Tail->Batch && P==this))
+        {
+            Best=Tail->Batch;
+            Group.Reset();
+            Group.Add(P);
+        }
+        else if(Best && Tail->Batch==Best)Group.Add(P);
+    }
+    if(!Group.Num())return;
+    for(auto* P:Group)if(!Editable(P->GetLevel()) || P->SaveDepth)
+    {
+        Status=VCP_LABEL("Unlock the affected levels first.","请先解锁笔触涉及的关卡");return;
+    }
+    FScopedTransaction Transaction(FText::FromString(bForward?VCP_LABEL("Redo stroke","重做笔触"):VCP_LABEL("Undo stroke","撤回笔触")));
+    for(auto* P:Group)
+    {
+        P->ApplyHistory(bForward);
+        if(P!=this)Status=P->Status;
+    }
+}
+void AVCPSurfacePainter::ApplyHistory(bool bForward)
+{
+    if(bForward)
+    {
+        Modify();
+        const int32 Last=Redo.Last().Dabs[0].Stroke;
+        while(Redo.Num() && Redo.Last().Dabs[0].Stroke==Last)
+        {
+            auto Saved=Redo.Pop();
+            auto* L=PaintLayers.FindByPredicate([&](const auto& X){return X.Target==Saved.Target;});
+            if(L)L->Dabs.Append(MoveTemp(Saved.Dabs));
+            else PaintLayers.Add(MoveTemp(Saved));
+        }
+        RefreshMasks();
+        return;
+    }
     int32 Latest=0;
     for(auto& L:PaintLayers)if(L.Dabs.Num())Latest=FMath::Max(Latest,L.Dabs.Last().Stroke);
-    if(!Latest)return;
-    FScopedTransaction Transaction(FText::FromString(VCP_LABEL("Undo stroke","撤回场景遮罩笔触")));
     Modify();
     for(int I=PaintLayers.Num()-1;I>=0;--I)
     {
@@ -517,37 +979,31 @@ void AVCPSurfacePainter::UndoStroke()
         if(!Start)PaintLayers.RemoveAt(I);
     }
     RefreshMasks();
-#endif
 }
-void AVCPSurfacePainter::RedoStroke()
-{
-#if WITH_EDITOR
-    if(Redo.IsEmpty())return;
-    FScopedTransaction Transaction(FText::FromString(VCP_LABEL("Redo stroke","重做场景遮罩笔触")));
-    Modify();
-    const int32 Last=Redo.Last().Dabs[0].Stroke;
-    while(Redo.Num() && Redo.Last().Dabs[0].Stroke==Last)
-    {
-        auto Saved=Redo.Pop();
-        auto* L=PaintLayers.FindByPredicate([&](const auto& X){return X.Target==Saved.Target;});
-        if(L)L->Dabs.Append(MoveTemp(Saved.Dabs));
-        else PaintLayers.Add(MoveTemp(Saved));
-    }
-    RefreshMasks();
 #endif
-}
 void AVCPSurfacePainter::ClearSelected()
 {
 #if WITH_EDITOR
     FScopedTransaction Transaction(FText::FromString(VCP_LABEL("Clear selected masks","清除选中模型遮罩")));
-    Modify();
-    int Removed=PaintLayers.RemoveAll([this](const auto& L)
+    bool Removed=false;
+    for(auto* P:Controllers(GetWorld()))
     {
-        auto* C=L.Target.Get();
-        return C && (FocusModel.IsNull()? C->GetOwner()->IsSelected():FocusModel.Get()==C->GetOwner());
-    });
-    if(Removed){Redo.Reset();RefreshMasks();}
-    else Status=VCP_LABEL("Pick a painted actor with the eyedropper.","请用指定模型吸管选择已有笔迹的模型");
+        if(!P->bEnabled || !Editable(P->GetLevel()) || P->SaveDepth)continue;
+        auto Selected=[this](const auto& L)
+        {
+            auto* C=L.Target.Get();
+            return C && Editable(C->GetOwner()->GetLevel()) &&
+                (FocusModel.IsNull()?C->GetOwner()->IsSelected():FocusModel.Get()==C->GetOwner());
+        };
+        if(!P->PaintLayers.ContainsByPredicate(Selected))continue;
+        P->Modify();
+        P->PaintLayers.RemoveAll(Selected);
+        P->Redo.Reset();
+        P->RefreshMasks();
+        Removed=true;
+        Status=P->Status;
+    }
+    if(!Removed)Status=VCP_LABEL("Pick a painted actor with the eyedropper.","请用指定模型吸管选择已有笔迹的模型");
 #endif
 }
 
@@ -556,7 +1012,7 @@ void AVCPSurfacePainter::ConfirmClearAll()
 #if WITH_EDITOR
     if(PaintLayers.IsEmpty() && Redo.IsEmpty()){Stats();return;}
     const FText Question=FText::Format(FText::FromString(VCP_LABEL("Clear all masks, strokes and redo history for all {1} meshes on {0}?\nSelection is ignored. Use Ctrl+Z to undo.","确定清除「{0}」下全部 {1} 个模型的 RGBA 遮罩、历史点和重做记录？\n不受当前选择限制。清除后可按 Ctrl+Z 恢复。")),
-        FText::FromString(GetActorLabel()),FText::AsNumber(PaintLayers.Num()));
+        FText::FromString(FPackageName::GetShortName(GetLevel()->GetOutermost()->GetName())+TEXT(" / ")+GetActorLabel()),FText::AsNumber(PaintLayers.Num()));
     if(FMessageDialog::Open(EAppMsgType::YesNo,EAppReturnType::No,Question)==EAppReturnType::Yes)
         ClearAllMasks();
 #endif
@@ -593,38 +1049,23 @@ namespace VCPScene
             return nullptr;
         }
         AVCPSurfacePainter* Found=nullptr;
-        int32 Total=0,Enabled=0;
-        for(TActorIterator<AVCPSurfacePainter> It(World,AVCPSurfacePainter::StaticClass(),EActorIteratorFlags::SkipPendingKill);It;++It)
+        bool HasVisible=false;
+        for(auto* P:Controllers(World))
         {
-            if(It->bIsEditorPreviewActor)continue;
-            ++Total;
-            if(It->bEnabled)++Enabled;
-            if(!Found || It->bEnabled)Found=*It;
-        }
-        if(Total>1 && Enabled!=1)
-        {
-            Error=FText::FromString(VCP_LABEL("Enable exactly one paint controller in this world.","当前场景有多个遮罩控制器，请只启用一个，再重新进入绘制。"));
-            return nullptr;
-        }
-        ULevel* Level=Found?Found->GetLevel():World->PersistentLevel.Get();
-        if(!Level || FLevelUtils::IsLevelLocked(Level) || !FLevelUtils::IsLevelVisible(Level))
-        {
-            Error=FText::FromString(VCP_LABEL("Show and unlock the level containing the paint controller.","请先显示并解锁遮罩控制器所在的关卡，再重新进入绘制。"));
-            return nullptr;
+            if(!FLevelUtils::IsLevelVisible(P->GetLevel()))continue;
+            HasVisible=true;
+            if(!Editable(P->GetLevel()))continue;
+            if(!Found || (P->bEnabled && (!Found->bEnabled || P->GetLevel()==World->PersistentLevel.Get())))Found=P;
         }
         if(Found)return Found;
-        FScopedTransaction Transaction(FText::FromString(VCP_LABEL("Create vertex color paint data","创建场景遮罩数据")));
-        FActorSpawnParameters Params;
-        Params.OverrideLevel=Level;
-        Params.ObjectFlags|=RF_Transactional;
-        Level->Modify();
-        Found=World->SpawnActor<AVCPSurfacePainter>(Params);
-        if(Found)
+        if(HasVisible || !Editable(World->PersistentLevel.Get()))
         {
-            Found->SetActorLabel(VCP_LABEL("Vertex Color Paint Data","顶点色绘制数据"));
-            Found->MarkPackageDirty();
+            Error=FText::FromString(VCP_LABEL("Show and unlock a paint level.","请先显示并解锁绘制数据所在关卡。"));
+            return nullptr;
         }
-        else Error=FText::FromString(VCP_LABEL("Cannot create paint data. Check the persistent level.","无法创建遮罩数据，请检查持久关卡。"));
+        FScopedTransaction Transaction(FText::FromString(VCP_LABEL("Create vertex color paint data","创建场景遮罩数据")));
+        Found=CreatePainter(World,World->PersistentLevel.Get());
+        if(!Found)Error=FText::FromString(VCP_LABEL("Cannot create paint data.","无法创建绘制数据。"));
         return Found;
     }
 }
@@ -671,6 +1112,24 @@ public:
         Layout.HideProperty("Status",AVCPSurfacePainter::StaticClass());
         Layout.EditCategory(TEXT("01 Paint"),FText::FromString(VCP_LABEL("01 Paint","01 绘制"))).SetSortOrder(1);
         Layout.EditCategory(TEXT("03 Data"),FText::FromString(VCP_LABEL("03 Data","03 数据"))).SetSortOrder(2);
+        auto& Mixer=Layout.EditCategory(TEXT("04 Material Mixer"),FText::FromString(VCP_LABEL("04 Material Mixer","04 材质混合器")));
+        Mixer.SetSortOrder(3);
+        const FText EnableLabel=FText::FromString(VCP_LABEL("Enable material mixer","启用材质混合器"));
+        Mixer.AddCustomRow(EnableLabel)
+        .NameContent()[SNew(STextBlock).Font(IDetailLayoutBuilder::GetDetailFont()).Text(EnableLabel)]
+        .ValueContent()[
+            SNew(SCheckBox)
+            .ToolTipText(FText::FromString(VCP_LABEL(
+                "Ctrl-click Base, R, G, B in order. Re-enabling restores the order if the selection has not changed.",
+                "开启后，按住 Ctrl 依次选择底层、R、G、B。关闭期间未更换选择，重新开启可恢复编号。重启后默认关闭。")))
+            .IsChecked_Lambda([]{return VCPBlend::IsEnabled()?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
+            .OnCheckStateChanged_Lambda([](ECheckBoxState State){VCPBlend::SetEnabled(State==ECheckBoxState::Checked);})
+        ];
+        Mixer.AddCustomRow(EnableLabel)
+        .Visibility(TAttribute<EVisibility>::CreateLambda([]{return VCPBlend::NeedsReselection()?EVisibility::Visible:EVisibility::Collapsed;}))
+        .WholeRowContent()[SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(FLinearColor(1,.65f,.05f))
+            .Text(FText::FromString(VCP_LABEL("Order unknown. Click Base, then Ctrl-click each overlay.",
+                "无法确认顺序。请单击底层，再按住 Ctrl 逐个选择覆盖层。")))];
         auto& Category=Layout.EditCategory(TEXT("02 Brush"),FText::FromString(VCP_LABEL("02 Brush","02 笔刷")));
         Category.SetSortOrder(0);
         auto Row=[&](FName Original,FName Native,const TCHAR* Name,const TCHAR* Tip)
@@ -706,6 +1165,7 @@ class FVCPMaskToolkit final : public FModeToolkit
     TSharedPtr<SWidget> Panel;
     TWeakPtr<FSceneBrushDetails> Controls;
 public:
+    void SwitchTo(AVCPSurfacePainter* Painter){ModeDetailsView->SetObject(Painter);}
     void UpdatePanel(){if(auto P=Controls.Pin())P->UpdatePanel();}
     virtual FName GetToolkitFName() const override{return TEXT("VCPMaskToolkit");}
     virtual FText GetBaseToolkitName() const override{return FText::FromString(VCP_LABEL("Vertex Color Paint","顶点色绘制"));}
@@ -733,7 +1193,7 @@ public:
         }));
         ModeDetailsView->SetIsCustomRowVisibleDelegate(FIsCustomRowVisible::CreateLambda([](FName,FName Category)
         {
-            return Category==TEXT("01 Paint") || Category==TEXT("02 Brush") || Category==TEXT("03 Data");
+            return Category==TEXT("01 Paint") || Category==TEXT("02 Brush") || Category==TEXT("03 Data") || Category==TEXT("04 Material Mixer");
         }));
         ModeDetailsView->SetObject(Painter);
         Panel=SNew(SVerticalBox)
@@ -741,9 +1201,9 @@ public:
             [
                 SNew(STextBlock).AutoWrapText(true)
                 .ColorAndOpacity(FLinearColor(.26f,.80f,.94f))
-                .Text_Lambda([Weak=TWeakObjectPtr<AVCPSurfacePainter>(Painter)]()
+                .Text_Lambda([]()
                 {
-                    const auto* A=Weak.Get();
+                    const auto* A=ActiveScenePainter.Get();
                     if(!A)return FText::GetEmpty();
                     if(GLevelEditorModeTools().IsModeActive(FBuiltinEditorModes::EM_ActorPicker))
                         return FText::FromString(VCP_LABEL("Picking a model | Esc cancels", "选取模型中 · Esc 取消选取"));
@@ -752,7 +1212,7 @@ public:
                     const TCHAR* Action=Ch==EVCPMaskChannel::A?VCP_LABEL("Restore","还原"):(Erase?VCP_LABEL("Erase","擦除"):VCP_LABEL("Paint","绘制"));
                     const FString Values=FString::Printf(TEXT("%s  [%c]    %.1f cm    %s %.2f    %s %.2f"),Action,TEXT("RGBA")[int(Ch)],A->Radius,
                         VCP_LABEL("Strength","强度"),A->Strength,VCP_LABEL("Falloff","衰减"),A->Falloff);
-                    return FText::FromString(Values+TEXT("\\n")+A->Status);
+                    return FText::FromString(Values+TEXT("\n")+A->Status);
                 })
             ]
             +SVerticalBox::Slot().AutoHeight().Padding(8,0,8,7)
@@ -778,6 +1238,8 @@ class FVCPScenePaintMode : public FEdMode
     bool IsPicking() const {return Owner->IsModeActive(FBuiltinEditorModes::EM_ActorPicker);}
     double NextFlow=0;
     FViewport* StrokeViewport=nullptr;
+    FViewport* HoverViewport=nullptr; // Identity only, never dereferenced.
+    bool HadPanel=false;
     void DrawAt(FEditorViewportClient* VC,FViewport* VP,int X,int Y,bool Flow=false)
     {
         auto* A=ActiveScenePainter.Get();
@@ -797,7 +1259,7 @@ class FVCPScenePaintMode : public FEdMode
         }
         LastXY=Now;
         NextFlow=FPlatformTime::Seconds()+1./15.;
-        VC->Invalidate();
+        VC->Invalidate(false,false);
     }
 public:
     virtual bool UsesToolkits() const override{return true;}
@@ -805,9 +1267,11 @@ public:
     {
         FEdMode::Enter();
         FText Error;
+        Transfers.Rehome(GetWorld());
         auto* Painter=VCPScene::ResolvePainter(GetWorld(),Error);
+        HadPanel=Painter!=nullptr;
         ActiveScenePainter=Painter;
-        if(Painter)Painter->RefreshMasks();
+        if(Painter)RefreshVisible(GetWorld());
         if(Owner->HasToolkitHost())
         {
             auto Panel=MakeShared<FVCPMaskToolkit>();
@@ -817,8 +1281,12 @@ public:
     }
     virtual void Exit() override
     {
+        HoverViewport=nullptr;
         Stroke.Reset();
+        auto* Previous=ActiveScenePainter.Get();
         ActiveScenePainter.Reset();
+        if(Previous && Previous->GetWorld()==GetWorld() && Previous->GetRootComponent() &&
+           Previous->GetRootComponent()->IsRegistered())RefreshVisible(GetWorld());
         if(Toolkit)FToolkitManager::Get().CloseToolkit(Toolkit.ToSharedRef());
         Toolkit.Reset();
         FEdMode::Exit();
@@ -829,12 +1297,43 @@ public:
         FEdMode::Tick(VC,DeltaTime);
         if(Toolkit)StaticCastSharedPtr<FVCPMaskToolkit>(Toolkit)->UpdatePanel();
         auto* A=ActiveScenePainter.Get();
+        if(HadPanel && (!A || A->GetWorld()!=GetWorld() || !Editable(A->GetLevel())))
+        {
+            Stroke.Reset();
+            Continue=false;
+            A=nullptr;
+            for(auto* P:Controllers(GetWorld()))if(P->bEnabled && Editable(P->GetLevel())){A=P;break;}
+            if(A!=ActiveScenePainter.Get())
+            {
+                ActiveScenePainter=A;
+                if(Toolkit)StaticCastSharedPtr<FVCPMaskToolkit>(Toolkit)->SwitchTo(A);
+                if(A)RefreshVisible(GetWorld());
+            }
+        }
         if(!A || !A->bEnableFlow || !Stroke || !VC || !VC->Viewport || VC->Viewport!=StrokeViewport ||
             IsPicking() || !VC->Viewport->KeyState(EKeys::LeftMouseButton) || FPlatformTime::Seconds()<NextFlow)return;
         DrawAt(VC,VC->Viewport,LastXY.X,LastXY.Y,true);
     }
     virtual bool UsesTransformWidget(UE::Widget::EWidgetMode) const override{return false;}
-    virtual bool LostFocus(FEditorViewportClient*,FViewport*) override{Stroke.Reset();return false;}
+    virtual bool LostFocus(FEditorViewportClient*,FViewport* VP) override
+    {
+        if(StrokeViewport==VP){Stroke.Reset();Continue=false;}
+        if(HoverViewport==VP)HoverViewport=nullptr;
+        return false;
+    }
+    virtual bool MouseLeave(FEditorViewportClient* VC,FViewport* VP) override
+    {
+        if(HoverViewport==VP){HoverViewport=nullptr;VC->Invalidate(false,false);}
+        return false;
+    }
+    virtual bool GetCursor(EMouseCursor::Type& OutCursor) const override
+    {
+        // Viewport queries only. Leave the picker and all Slate windows alone.
+        const auto* A=ActiveScenePainter.Get();
+        if(!HoverViewport || !A || !A->bEnabled || IsPicking())return false;
+        OutCursor=EMouseCursor::Crosshairs;
+        return true;
+    }
     virtual bool InputKey(FEditorViewportClient* VC,FViewport* VP,FKey K,EInputEvent E) override
     {
         // UE dispatches input to both modes, even if the picker handled the press.
@@ -852,6 +1351,7 @@ public:
             {
                 Stroke=MakeUnique<FScopedTransaction>(FText::FromString(VCP_LABEL("Paint stroke","场景遮罩笔触")));
                 StrokeViewport=VP;
+                HoverViewport=VP;
                 Continue=false; LastXY=FIntPoint(VP->GetMouseX(),VP->GetMouseY());
                 DrawAt(VC,VP,LastXY.X,LastXY.Y);
             }
@@ -862,34 +1362,38 @@ public:
         if(K==EKeys::LeftBracket)A->Radius=FMath::Max(.1f,A->Radius/1.2f);
         else if(K==EKeys::RightBracket)A->Radius=FMath::Min(50000.f,A->Radius*1.2f);
         else return false;
-        VC->Invalidate();
+        VC->Invalidate(false,false);
         return true;
     }
     virtual bool MouseMove(FEditorViewportClient* VC,FViewport* VP,int X,int Y) override
     {
+        HoverViewport=VP;
         if(IsPicking()){Stroke.Reset();Continue=false;return false;}
-        if(Stroke && VP->KeyState(EKeys::LeftMouseButton))DrawAt(VC,VP,X,Y);
-        else {Stroke.Reset();VC->Invalidate();}
+        if(Stroke && VP==StrokeViewport && VP->KeyState(EKeys::LeftMouseButton))DrawAt(VC,VP,X,Y);
+        else {Stroke.Reset();VC->Invalidate(false,false);}
         return Stroke.IsValid();
     }
     virtual bool CapturedMouseMove(FEditorViewportClient* VC,FViewport* VP,int X,int Y) override{return MouseMove(VC,VP,X,Y);}
-    virtual void Render(const FSceneView* View,FViewport* VP,FPrimitiveDrawInterface* PDI) override
+    virtual void DrawHUD(FEditorViewportClient* VC,FViewport* VP,const FSceneView* View,FCanvas* Canvas) override
     {
+        FEdMode::DrawHUD(VC,VP,View,Canvas);
         auto* A=ActiveScenePainter.Get();
-        if(IsPicking() || !A || !VP || !VP->GetClient() || (!VP->HasMouseCapture() && !VP->HasFocus()))return;
-        auto* VC=static_cast<FEditorViewportClient*>(VP->GetClient());
-        if(A->GetWorld()!=VC->GetWorld())return;
-        const FViewportCursorLocation Ray(View,VC,VP->GetMouseX(),VP->GetMouseY());
+        if(!A || !VC || !VP || !View || !Canvas || Canvas->IsHitTesting() || IsPicking() ||
+           HoverViewport!=VP || A->GetWorld()!=VC->GetWorld() || !VP->IsCursorVisible())return;
+        const FIntPoint Mouse(VP->GetMouseX(),VP->GetMouseY());
+        if(!View->UnscaledViewRect.Contains(Mouse))return;
+        const FViewportCursorLocation Ray(View,VC,Mouse.X,Mouse.Y);
         FVector Hit,N,X,Y;
         if(!A->BrushHit(Ray.GetOrigin(),Ray.GetDirection(),Hit,N))return;
         N.FindBestAxisVectors(X,Y);
         const FLinearColor Colors[]={FLinearColor::Red,FLinearColor::Green,FLinearColor::Blue,FLinearColor::White};
-        DrawCircle(PDI,Hit,X,Y,FLinearColor::Black,A->Radius,64,SDPG_Foreground,3.f);
+        // Radius follows the hit surface in cm. Only the stroke width is in pixels.
         const bool Erase=VP->KeyState(EKeys::LeftShift)||VP->KeyState(EKeys::RightShift);
-        DrawCircle(PDI,Hit,X,Y,Colors[int(A->EffectiveChannel(Erase))],A->Radius,64,SDPG_Foreground,1.6f);
+        const FVCPBrushOverlay Overlay(*View,*Canvas,Hit,X,Y);
+        Overlay.Ring(A->Radius,1.5f,Colors[int(A->EffectiveChannel(Erase))]);
         const float Inner=A->Radius*(1.f-A->Falloff);
         if(Inner>.01f && A->Falloff>.01f)
-            DrawCircle(PDI,Hit,X,Y,FLinearColor::White,Inner,48,SDPG_Foreground,1.f);
+            Overlay.Ring(Inner,1.f,FLinearColor::White);
     }
 };
 void VCPRegisterSceneMode()
@@ -938,13 +1442,11 @@ void AVCPSurfacePainter::StartPainting()
 {
 #if WITH_EDITOR
     if(!bEnabled){Status=VCP_LABEL("Enable the mask first.","请先启用场景遮罩");return;}
-    for(TActorIterator<AVCPSurfacePainter> It(GetWorld());It;++It)
-        if(*It!=this && It->bEnabled){Status=VCP_LABEL("Enable only one paint controller per world.","同一世界请只启用一个场景控制器");return;}
     if(!IsRunningCommandlet() && GEditor)
     {
         auto& Tools=GLevelEditorModeTools();
         if(!Tools.IsModeActive(VCPScene::Mode))Tools.ActivateMode(VCPScene::Mode);
-        else RefreshMasks();
+        else if(auto* Painter=ActiveScenePainter.Get())Painter->RefreshMasks();
     }
     else RefreshMasks();
 #endif
@@ -959,21 +1461,63 @@ void AVCPSurfacePainter::StopPainting()
 
 class FVertexColorPaint : public IModuleInterface
 {
+    TArray<FCoreRedirect> LegacyRedirects;
+    void RegisterLegacyTypes()
+    {
+        // Only take over script imports when the original module is absent.
+        if(FModuleManager::Get().IsModuleLoaded(TEXT("ZZZSurfacePaint")) ||
+            FModuleManager::Get().ModuleExists(TEXT("ZZZSurfacePaint")))return;
+        using Flags=ECoreRedirectFlags;
+        const FString OldPackage=TEXT("/Script/ZZZSurfacePaint");
+        const FString NewPackage=TEXT("/Script/VertexColorPaint");
+        auto Redirect=[&](Flags Type,const FString& From,const FString& To)->FCoreRedirect&
+        {
+            return LegacyRedirects.Emplace_GetRef(Type,OldPackage+TEXT(".")+From,NewPackage+TEXT(".")+To);
+        };
+        Redirect(Flags::Type_Class,TEXT("ZZZSurfacePainter"),TEXT("VCPSurfacePainter"));
+        Redirect(Flags::Type_Object,TEXT("Default__ZZZSurfacePainter"),TEXT("Default__VCPSurfacePainter"));
+        Redirect(Flags::Type_Struct,TEXT("ZZZMark"),TEXT("VCPMark"));
+        Redirect(Flags::Type_Struct,TEXT("ZZZSceneDab"),TEXT("VCPSceneDab"));
+        Redirect(Flags::Type_Struct,TEXT("ZZZSceneLayer"),TEXT("VCPSceneLayer"));
+        Redirect(Flags::Type_Struct,TEXT("ZZZSceneBinding"),TEXT("VCPSceneBinding"));
+        auto Enum=[&](const FString& From,const FString& To,std::initializer_list<const TCHAR*> Entries)
+        {
+            auto& R=Redirect(Flags::Type_Enum,From,To);
+            for(const TCHAR* Entry:Entries)
+                R.ValueChanges.Add(From+TEXT("::")+Entry,To+TEXT("::")+Entry);
+        };
+        Enum(TEXT("EZZZInk"),TEXT("EVCPInk"),{TEXT("Red"),TEXT("Green"),TEXT("Blue"),TEXT("Alpha")});
+        Enum(TEXT("EZZZMaskChannel"),TEXT("EVCPMaskChannel"),{TEXT("R"),TEXT("G"),TEXT("B"),TEXT("A")});
+        Enum(TEXT("EZZZEraseChannel"),TEXT("EVCPEraseChannel"),{TEXT("R"),TEXT("G"),TEXT("B"),TEXT("A"),TEXT("Follow")});
+        LegacyRedirects.Emplace(Flags::Type_Package,OldPackage,NewPackage);
+        FCoreRedirects::AddRedirectList(LegacyRedirects,TEXT("VertexColorPaint.LegacyScene"));
+    }
 public:
     virtual void StartupModule() override
     {
+        RegisterLegacyTypes();
 #if WITH_EDITOR
         if(!IsRunningCommandlet() && GIsEditor)
         {
             VCPRegisterSceneMode();
+            VCPBlend::PrepareThumbnailSlots();
         }
 #endif
     }
     virtual void ShutdownModule() override
     {
+        if(LegacyRedirects.Num())
+        {
+            // UE retains redirects with value remaps for the lifetime of the process.
+            LegacyRedirects.RemoveAll([](const FCoreRedirect& Entry){return Entry.HasValueChanges();});
+            FCoreRedirects::RemoveRedirectList(LegacyRedirects,TEXT("VertexColorPaint.LegacyScene"));
+            LegacyRedirects.Reset();
+        }
 #if WITH_EDITOR
         if(!IsRunningCommandlet() && GIsEditor)
         {
+            VCPBlend::Shutdown();
+            Transfers.Uninstall();
             VCPUnregisterSceneMode();
         }
 #endif

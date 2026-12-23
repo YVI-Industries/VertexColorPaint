@@ -2,15 +2,19 @@
 
 **English** · [简体中文](README.zh-CN.md) · [User guide](docs/GUIDE.md) · [Design decisions](docs/DESIGN.md) · [References](docs/REFERENCES.md) · [Test results](TESTS.md)
 
-## Download for Windows · V0.1 Beta
+## Download for Windows · V0.2.2 Beta
 
 **Choose the row matching your UE version.** Works with Blueprint projects. No Visual Studio or build script required.
 
 | Your UE version | Windows 64-bit editor |
 |---|---|
-| UE 5.8.4 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.8.4-Win64.zip)** |
-| UE 5.6.1 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.6.1-Win64.zip)** |
-| UE 5.5.4 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.5.4-Win64.zip)** |
+| UE 5.8.4 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.8.4-Win64.zip)** |
+| UE 5.6.1 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.6.1-Win64.zip)** |
+| UE 5.5.4 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.5.4-Win64.zip)** |
+
+**New in this release**　[Material Mixer](docs/GUIDE.md#mixer) supports a base plus R, G and B overlays. Paint can move with actors between ordinary sublevels.
+
+[Changes and upgrade guide](RELEASE.md) · [Tests and open issues](TESTS.md) · [Thumbnail hover workaround](TESTS.md#tooltip)
 
 **Where do I put it?**
 
@@ -26,7 +30,7 @@
 
 [YUCHEN VIRTUAL INDUSTRIES](https://github.com/YVI-Industries) · [MIT License](LICENSE)
 
-**V0.1 Beta** · Paint independent material masks on static meshes in UE5, including Nanite meshes. No dedicated paint UVs, extra vertices or virtual textures required.
+**V0.2.2 Beta** · Paint independent material masks on static meshes in UE5, including Nanite meshes. No dedicated paint UVs, extra vertices or virtual textures required.
 
 ![Concept diagram showing one shared mesh and material with different masks on two components.](docs/workflow.svg)
 
@@ -60,10 +64,10 @@ Mask resolution controls detail, so a stroke can vary between vertices. Read the
 
 ![Illustrated guide to the Vertex Color Paint menu and its tooltip](docs/mode-menu.svg)
 
-4. Choose **Vertex Color Paint** in the editor mode menu. Select R or G in the panel, then drag with the left mouse button on one cube. Check that the other cube stays unchanged. Choose A and paint to restore the base. Save the level that owns the paint controller.
+4. Choose **Vertex Color Paint** in the editor mode menu. Select R or G in the panel, then drag with the left mouse button on one cube. Check that the other cube stays unchanged. Choose A and paint to restore the base. Save all affected levels.
 5. Turn off **Preview painted masks in RGB** to see the actual material. If nothing changes, check the active material slot, the selection filter and whether the mesh has finished compiling.
 
-The mode reuses a loaded controller or creates **Vertex Color Paint Data** in the persistent level. Keep one enabled controller per world. If it is in a sublevel, load, show and unlock that level. No Level Blueprint wiring or per-object setup is needed.
+The tool manages paint controllers automatically. To upgrade, load, show and unlock both levels, enable the original controller and enter Vertex Color Paint. Check the result and save all affected levels. [Changes and upgrade instructions](RELEASE.md)
 
 ## Controls
 
@@ -92,13 +96,13 @@ To adapt a material, drag `MF_SurfaceMask` into its graph, connect R to the Alph
 ## Save, duplicate and migrate
 
 - Save the level containing the controller. Disabling masks keeps history. Deleting the controller deletes the strokes it stores.
-- Save and close the source level. With another level open, duplicate the source in the Content Browser and save the copy. Edit the copy and check the original separately. Duplicating just one mesh does not guarantee a copy of its strokes.
+- Move a painted actor through the Levels panel. Save both levels and open the destination on its own. Duplicate an actor to edit its paint independently.
 - Install and enable the same plugin in the destination first. Use Migrate on the level, include its dependencies and select the destination Content folder. UE may copy the material and material function there as well. Open the migrated level, check visibility and save. Level migration does not install the C++ module.
-- The verified case uses one ordinary level containing both the controller and the meshes. Migrate associated sublevels together and check their references. Back up levels before moving objects, changing topology or reimporting. World Partition, external actors and version downgrades remain unverified.
+- Tested in ordinary levels and sublevels. Existing paint requires valid component references. Back up before migration or reimport. World Partition, external actors and engine downgrades are unverified.
 
 ## How it works and limits
 
-The editor indexes source LOD0 triangles, recording triangle IDs, barycentric coordinates and brush samples. Each painted component gets independent dynamic material instances and a sparse local 3D cache. A regular 2D texture holds the pages. A material function samples them by local position. Reloading replays the saved history. The longest axis starts at roughly 512 cells. Exceeding 2,048 pages per component reduces the resolution and rebuilds the cache. History still consumes memory and level storage.
+The editor indexes source LOD0 triangles, recording triangle IDs, barycentric coordinates and brush samples. Each painted component gets independent dynamic material instances and a sparse local 3D cache. A regular 2D texture holds the pages. A material function samples them by local position. Reloading replays the saved history. The longest axis starts at roughly 512 cells. Exceeding 2,048 pages per component reduces the resolution and rebuilds the cache. Rebuilt textures can reuse identical pages within a component. History still consumes memory and level storage.
 
 Use ordinary StaticMeshComponents with source LOD0 available in the editor. ISM, HISM, batched foliage, skeletal meshes and animated deformation are outside this beta. Thin walls, nonuniform scale, tiny brushes and differences between Nanite geometry and source triangles may affect placement. Topology changes can suspend existing strokes. Cooked games, runtime painting and large-scene performance are outside the validated scope.
 

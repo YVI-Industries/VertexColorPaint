@@ -41,6 +41,7 @@ struct FVCPSceneDab
     GENERATED_BODY()
     UPROPERTY() FVCPMark Mark;
     UPROPERTY() int32 Stroke = 0;
+    UPROPERTY() int64 Batch = 0;
     UPROPERTY() float Hardness = .64f;
     // Absent on saved v2 samples, which replay with the original max/min blending.
     UPROPERTY() bool bAdditive = false;
@@ -157,14 +158,22 @@ private:
     UPROPERTY(Transient) TArray<FVCPSceneLayer> Redo;
     UPROPERTY() int32 StrokeId = 0;
     UPROPERTY(Transient,DuplicateTransient,NonTransactional) TArray<FVCPSceneBinding> Live;
+    friend struct FVCPSceneBinding;
+    // Construction scripts can reinstall a previous preview after component registration.
+    // Weak keys and values must not keep either map alive.
+    TMap<TWeakObjectPtr<UMaterialInstanceDynamic>,TWeakObjectPtr<UMaterialInterface>> PreviewOverrides;
+    bool bRefreshingMasks=false;
     void RestoreAll(bool bRetain=false);
     void Rebind(int32 I);
     void Stats();
     void ShutdownPainter(bool bRetain=false);
 #if WITH_EDITOR
     TSharedPtr<struct FVCPPicker> Picker;
+    void HistoryStep(bool bForward);
+    void ApplyHistory(bool bForward);
     void GeometryChanged();
     void Compiled(const TArray<struct FAssetCompileData>& Assets);
+    friend struct FVCPTransfers;
     void BeforeSave(UWorld*,FObjectPreSaveContext);
     void AfterSave(UWorld*,FObjectPostSaveContext);
     void SavingActors(UWorld*);

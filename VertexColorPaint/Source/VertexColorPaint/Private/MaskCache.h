@@ -2,11 +2,14 @@
 #include "SurfacePainter.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
+#include "Hash/xxhash.h"
+#include "TextureResource.h"
 #include "RHI.h"
 #if WITH_EDITOR
 #include "MeshPaintHelpers.h"
 #endif
 
+#line 12 "VertexColorPaint/Private/MaskCache.h"
 // Coordinates shared with MF_VCP_SurfaceMask. No UVs, render-LOD IDs or world positions.
 // Only pages intersecting marks consume storage. Page 0 means all-zero, including for erasers.
 struct FVCPMaskCache
@@ -27,6 +30,10 @@ struct FVCPMaskCache
     float Scale=0;
     int32 Pages=0,Applied=0,Allocated=0,Resolution=512;
     bool TableDirty=false,Resize=false;
+    // Only the GPU view may alias identical pages. Brush and undo page IDs stay private.
+    TArray<uint16> UploadIds;
+    int32 UploadPages=0;
+    bool bSharedPages=false;
     FVector3f LocalMin=FVector3f::ZeroVector;
     float Extent=0;
     FIntVector MaxCell=FIntVector::ZeroValue;
@@ -81,6 +88,7 @@ struct FVCPMaskCache
 
     void Reset(int32 NewResolution)
     {
+        UploadIds.Reset();
         Baked.Reset();Deltas.Reset();
         Resolution=NewResolution;
         Scale=(Resolution-4)/Extent;
@@ -226,7 +234,7 @@ struct FVCPMaskCache
                     Page=Pages++;
                     if(Pages>Allocated)
                     {
-                        Allocated*=2;
+                        Allocated=FMath::Min(Budget,Allocated*2);
                         Atlas.SetNumZeroed(TableSize+Allocated*PageSize);
                         Resize=true;
                     }
@@ -312,6 +320,7 @@ struct FVCPMaskCache
 
     void Apply(const FVCPSceneLayer& L,bool bInteractive)
     {
+        if(Applied<L.Dabs.Num())UploadIds.Reset();
         Interactive=bInteractive;
         while(Applied<L.Dabs.Num())
         {
@@ -332,13 +341,70 @@ struct FVCPMaskCache
             ++Applied;
         }
     }
+    // Run on the existing parallel history-replay workers, before any texture is created.
+    void PrepareInitialUpload()
+    {
+        if(!Resize)return;
+        Allocated=FMath::Max(4,(Pages+3)&~3);
+        Atlas.SetNum(TableSize+Allocated*PageSize);
+        Atlas.Shrink();
+        UploadIds.Reset();
+        UploadPages=0;
+        if(Pages<8)return;
+        TMap<uint64,int32> Seen;
+        Seen.Reserve(Pages);
+        UploadIds.Reserve(Pages);
+        constexpr int32 Bytes=PageSize*sizeof(FColor);
+        for(int32 I=0;I<Pages;++I)
+        {
+            const FColor* Data=Atlas.GetData()+TableSize+I*PageSize;
+            const uint64 Key=FXxHash64::HashBuffer(Data,Bytes).Hash;
+            const int32* Match=Seen.Find(Key);
+            if(Match && !FMemory::Memcmp(Data,Atlas.GetData()+TableSize+(*Match)*PageSize,Bytes))
+            {
+                const uint16 ExistingId=UploadIds[*Match];
+                UploadIds.Add(ExistingId);
+                continue;
+            }
+            Seen.Add(Key,I);
+            UploadIds.Add(uint16(++UploadPages));
+        }
+        if(UploadPages==Pages)UploadIds.Empty();
+    }
     void Upload(TObjectPtr<UTexture2D>& Texture)
     {
-        if(!Texture || Resize)
+        // On the first edit of a packed mask, detach it once. Subsequent edits use dirty rows.
+        if(!Texture || Resize || (bSharedPages && (TableDirty || Dirty.Num())))
         {
-            Texture=UTexture2D::CreateTransient(Width,TableRows+PageRows*Allocated,PF_B8G8R8A8,NAME_None,
-                TConstArrayView64<uint8>((const uint8*)Atlas.GetData(),Atlas.Num()*sizeof(FColor)));
+            // Supplying pixels to CreateTransient immediately initializes the RHI resource.
+            // Configure the linear mask and fill mip 0 first so there is just one upload.
+            bSharedPages=!UploadIds.IsEmpty();
+            const int32 Count=bSharedPages?UploadPages:Allocated;
+            Texture=UTexture2D::CreateTransient(Width,TableRows+PageRows*Count,PF_B8G8R8A8);
             Texture->SRGB=false; Texture->Filter=TF_Nearest; Texture->NeverStream=true;
+            auto& Data=Texture->GetPlatformData()->Mips[0].BulkData;
+            auto* Pixels=static_cast<FColor*>(Data.Lock(LOCK_READ_WRITE));
+            if(!bSharedPages)FMemory::Memcpy(Pixels,Atlas.GetData(),Atlas.Num()*sizeof(FColor));
+            else
+            {
+                for(int32 I=0;I<TableSize;++I)
+                {
+                    const auto Entry=Atlas[I];
+                    const int32 Id=Entry.R+256*Entry.G;
+                    const int32 Packed=Id?UploadIds[Id-1]:0;
+                    Pixels[I]=FColor(Packed&255,Packed>>8,Entry.B,Entry.A);
+                }
+                int32 Written=0;
+                for(int32 I=0;I<Pages;++I)
+                {
+                    if(UploadIds[I]<=Written)continue;
+                    FMemory::Memcpy(Pixels+TableSize+Written*PageSize,
+                        Atlas.GetData()+TableSize+I*PageSize,PageSize*sizeof(FColor));
+                    ++Written;
+                }
+                UploadIds.Empty();
+            }
+            Data.Unlock();
             Texture->UpdateResource();
         }
         else if(Dirty.Num() || TableDirty)

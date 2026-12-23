@@ -18,7 +18,7 @@ Epic's Mesh Texture Color supports independent textures and can drive material m
 
 ## Trace one stroke
 
-1. **Find a target.** [SurfacePainter.cpp](../VertexColorPaint/Source/VertexColorPaint/Private/SurfacePainter.cpp) finds a controller when entering the mode or creates one in the persistent level. Connect a `MF_SurfaceMask` output to the material result. No per-rock Blueprint is needed. A disconnected function will have no effect.
+1. **Find a target.** [SurfacePainter.cpp](../VertexColorPaint/Source/VertexColorPaint/Private/SurfacePainter.cpp) manages records in the ordinary level owning each mesh and checks loaded levels for earlier records on mode entry. Connect a `MF_SurfaceMask` output to the material result. No per-rock Blueprint is needed. A disconnected function will have no effect.
 2. **Hit the surface.** [SurfaceIndex.h](../VertexColorPaint/Source/VertexColorPaint/Private/SurfaceIndex.h) reads the LOD0 MeshDescription. It splits triangle centers at the median on the longest axis until a leaf contains at most twelve triangles. The editor ray tests candidate boxes and faces. Picking works without collision.
 3. **Record the anchor.** [SurfacePainter.h](../VertexColorPaint/Source/VertexColorPaint/Public/SurfacePainter.h) describes the component, mesh, topology check and samples. Barycentric weights (u,v,w) locate uP₀ + vP₁ + wP₂ on the original face. Samples also carry brush parameters including channel, orientation and radius. A single drag usually adds many samples. Paint moves with the object. If reimport changes face ordering and the topology check fails, old paint is retained but display pauses.
 4. **Rasterize the mask.** [MaskCache.h](../VertexColorPaint/Source/VertexColorPaint/Private/MaskCache.h) applies samples to a local grid. Drawing and erasing share the UE brush falloff. A solid full-strength G stroke over R replaces (1,0,0) with (0,1,0) in the core. Soft edges interpolate. A restores zero, leaving untouched surfaces unchanged. Shift can target one erase channel. Restoring the base is distinct from undoing a stroke.
@@ -36,6 +36,12 @@ An early build capped history at 512 samples. One long drag used many samples. A
 | Trade-off | Closely spaced surfaces can share neighboring cells. Fine marks may soften at a lower resolution. |
 
 [SurfaceMask.hlsl](SurfaceMask.hlsl) mirrors the Custom node inside `MF_SurfaceMask`. The historical input name `StrokeCount` now carries the local-to-grid scale. Edits to this text do not update the material automatically. Change the node in UE and sync its text here. Sampling cost does not scale linearly with history, but save size and reconstruction time still depend on it.
+
+On rebuild, byte-identical pages within one component can share upload space. Editing restores independently writable storage. The history stays in the level. The cache has no global VRAM limit or camera-based streaming.
+
+## Material Mixer
+
+[VCPBlend.cpp](../VertexColorPaint/Source/VertexColorPaint/Private/VCPBlend.cpp) tracks click order and checks texture types. [VCPBlendGraph.h](../VertexColorPaint/Source/VertexColorPaint/Private/VCPBlendGraph.h) copies supported attribute chains from the Fab template with distinct parameter names per layer. Each layer feeds `MakeMaterialAttributes`, followed by `BlendMaterialAttributes`. The paint mask uses local position. The Fab texture maps still use mesh UVs.
 
 ## Wire a material
 

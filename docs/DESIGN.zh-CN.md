@@ -18,7 +18,7 @@
 
 ## 按源码追踪一笔
 
-1. **找到对象。** [SurfacePainter.cpp](../VertexColorPaint/Source/VertexColorPaint/Private/SurfacePainter.cpp) 在进入模式时查找已有控制器，缺失时在持久关卡创建一个。让母材质实际使用 `MF_SurfaceMask` 的输出即可参与，无需给每块石头挂蓝图。仅把未连接的函数放进图里不起作用。
+1. **找到对象。** [SurfacePainter.cpp](../VertexColorPaint/Source/VertexColorPaint/Private/SurfacePainter.cpp) 按模型所属的普通关卡管理笔迹，进入绘制模式时检查已加载关卡中的旧数据。让母材质实际使用 `MF_SurfaceMask` 的输出即可参与，无需给每块石头挂蓝图。仅把未连接的函数放进图里不起作用。
 2. **找到表面。** [SurfaceIndex.h](../VertexColorPaint/Source/VertexColorPaint/Private/SurfaceIndex.h) 读取源 LOD0 的 MeshDescription，把三角形按最长轴的中心位置做中位划分，每个叶节点至多 12 个面。射线只需检查命中的包围盒和候选面。这个索引用于编辑器拾取，关闭碰撞也能画。
 3. **保存锚点。** [SurfacePainter.h](../VertexColorPaint/Source/VertexColorPaint/Public/SurfacePainter.h) 记录组件、网格、拓扑校验信息和采样点。对顶点为 P₀、P₁、P₂ 的源面，重心坐标 (u,v,w) 对应局部点 uP₀ + vP₁ + wP₂。每个点还携带通道、方向、半径和笔刷参数。一个拖动手势通常对应很多点。仅凭世界坐标无法做到随对象移动。重导改变面顺序后，校验失败时暂停显示，避免把旧笔迹套错位置。
 4. **把笔迹变成遮罩。** [MaskCache.h](../VertexColorPaint/Source/VertexColorPaint/Private/MaskCache.h) 将笔迹转换到局部网格。绘制与擦除共用 UE 笔刷衰减计算。满强度实心区域写入单一通道，软边按覆盖度过渡。例如 R 上满强度画 G，中心由 (1,0,0) 变为 (0,1,0)。A 还原到零，空白处不会留下黄色。Shift 擦除可以只清指定通道。还原底材和撤销上一笔含义不同。
@@ -36,6 +36,12 @@
 | 最坏情形 | 薄墙两面或贴得很近的表面可能共享邻格。很小的纹理细节可能在降采样后变软 |
 
 [SurfaceMask.hlsl](SurfaceMask.hlsl) 是 `MF_SurfaceMask` 中 Custom 节点的可读副本。`StrokeCount` 这个历史参数名实际传入局部坐标到格子的缩放值。编辑此文本不会自动更新材质，在 UE 中修改节点后需同步文本。采样代价不随历史线性增长，存档大小和重建时间仍会受历史长度影响。
+
+重建遮罩时，同一组件内内容完全相同的页可以共享上传空间。重新编辑时会恢复该组件可独立更新的纹理。此优化保留关卡中的笔迹历史，未引入全场景显存上限或跟随相机的纹理流送。
+
+## 材质混合器
+
+[VCPBlend.cpp](../VertexColorPaint/Source/VertexColorPaint/Private/VCPBlend.cpp) 记录点击顺序并检查贴图类型。[VCPBlendGraph.h](../VertexColorPaint/Source/VertexColorPaint/Private/VCPBlendGraph.h) 从 Fab 模板复制受支持的属性链，按层区分参数名。每层接入 `MakeMaterialAttributes`，再通过 `BlendMaterialAttributes` 混合。绘制遮罩按局部位置采样，Fab 图层的基础贴图仍使用模型 UV。
 
 ## 自己接一套材质
 

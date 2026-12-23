@@ -1,6 +1,8 @@
 # 使用说明 · 顶点色绘制
 
-[返回首页](../README.zh-CN.md) · [English](GUIDE.md) · V0.1 Beta · UE5 编辑器
+[返回首页](../README.zh-CN.md) · [English](GUIDE.md) · V0.2.2 Beta · UE5 编辑器
+
+[新增材质混合器](#mixer) · [升级与已知问题](../RELEASE.md) · [悬停闪烁](../TESTS.md#tooltip)
 
 [安装插件](#安装插件) · [画出第一笔](#画出第一笔) · [接自己的母材质](#接自己的母材质) · [替换原有顶点色](#替换原有顶点色) · [笔刷与保存](#笔刷与保存) · [常见问题](#常见问题)
 
@@ -10,13 +12,13 @@
 
 | 你的 UE 版本 | Windows 64 位编辑器 |
 |---|---|
-| UE 5.8.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.8.4-Win64.zip)** |
-| UE 5.6.1 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.6.1-Win64.zip)** |
-| UE 5.5.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.5.4-Win64.zip)** |
+| UE 5.8.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.8.4-Win64.zip)** |
+| UE 5.6.1 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.6.1-Win64.zip)** |
+| UE 5.5.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.5.4-Win64.zip)** |
 
 ### 1 · 解压到「下载」
 
-关闭 UE。以 UE 5.8.4 为例，下载到的文件名应该是 **`VertexColorPaint-v0.1-beta-UE5.8.4-Win64.zip`**。
+关闭 UE。以 UE 5.8.4 为例，下载到的文件名应该是 **`VertexColorPaint-v0.2.2-beta-UE5.8.4-Win64.zip`**。
 
 右键 ZIP → **全部解压缩** → 保留默认位置 → **提取**。打开解压出来的文件夹，找到 **`VertexColorPaint`**。打开它能看见 `VertexColorPaint.uplugin`、`Binaries` 和 `Content`。返回上一级，复制整个 **`VertexColorPaint`** 文件夹。
 
@@ -73,6 +75,37 @@ MyGame
 
 **为什么画 B 看起来像擦除了？** 模板的三层是底材、R、G。B 留给你自己接效果，画 B 会覆盖已有 R、G。打开「用示例色预览已绘制遮罩」能看到蓝色权重，关闭后回到真实材质。
 
+<a id="mixer"></a>
+## 材质混合器
+
+要在同一块岩石上画苔藓、积雪和湿痕，可以用混合器从已有的 Fab 资产创建材质。只使用 `M_ThreeLayers` 或自接 `MF_SurfaceMask` 时，可以跳过这一节。
+
+### 从选材到绘制
+
+1. 进入「顶点色绘制」，展开「04 材质混合器」，勾选「启用材质混合器」。每次启动默认关闭。
+2. 在内容浏览器单击底材，按住 Ctrl 逐个选择其他材质、材质实例或静态网格体。**看缩略图的数字，按点击顺序分层**。切勿用框选或 Shift 范围选择来指定顺序。若提示顺序不明，重新从底材开始点选。
+3. 右键「创建混合材质」。若网格有多个材质槽，选需要读取的那个。核对类型转换提示。取消转换也会取消此次创建。
+4. 创建成功后，内容浏览器会定位到新实例。将它拖到目标模型的材质槽。关闭「用示例色预览已绘制遮罩」，用对应通道试画。结束后保存受影响的关卡。
+
+| 编号 | 示例 | 使用方法 |
+|---|---|---|
+| 1 | 岩石 | 未绘制区域显示的底层。选 A 刷回底层 |
+| 2 | 苔藓 | R |
+| 3 | 积雪 | G |
+| 4 | 湿痕 | B |
+
+最多四份输入。未选满时，其余槽用底层填充。只选三份时，B 没有独立效果。A 用来还原，不需要额外材质。关闭混合器不会移除已生成的材质。选择没有改变时，重新开启会恢复编号。
+
+### 输入、输出与依赖
+
+- 绘制遮罩无需专用 UV，Fab 表面贴图仍使用模型 UV。每层需要能唯一识别的基础色、法线和 ORM（环境光遮蔽、粗糙度、金属度）。同名贴图后缀 B 常表示基础色，和绘制通道 B 含义不同。特殊着色模型、任意自定义节点及贴图以外的效果不保证迁移。
+- 首次创建需要 Fab 标准母材质 `M_MS_Base` 或 `M_MS_Base_VT`。若提示缺少模板，请先导入对应 Fab 资产。插件不附带 Fab 素材。
+- **第一份材质决定目标类型。** 优先识别 Fab 普通或 VT 母材质，其他材质参考第一层基础色贴图。若工程不支持 VT，可确认改用普通贴图。转换只在副本上进行，文件放进首个材质目录下的 `BlendTextures`。若无法安全转换，请检查原图、尺寸、Mip 及 UDIM 分块。
+- 首次创建会在 `Content/Fab/Materials/Standard` 或 `Content/Fab/Materials/VT` 建立 `M_MS_SurfaceBlend` 或 `M_MS_SurfaceBlend_VT`。后续复用兼容的混合母材质。遇到旧结构时可能生成带 `_Layers` 后缀的新版。
+- `MI_…_Blend` 保存到第一个**材质**所在的工程目录。首项为网格体时，以选中槽的材质目录为准。每层单独调整平铺、色调、亮度、饱和度、对比度、高光、粗糙度范围、法线强度及 AO。输入里匹配的参数会带入。对于旧测试版 0.2.0 生成的实例，单选它并创建混合材质，可将能识别的四层贴图和平铺复制到新实例。旧实例中没有保存的调节值需要重新设置。
+
+**遇到异常**　普通单击时出现黄色 1 是当前版本的已知行为。低强度跨通道绘制可能意外露出底材。缩略图悬停闪烁时，先向上拉内容浏览器或进入子目录。仍有问题可在 UE 控制台用 `Slate.EnableTooltips 0` 临时关闭整个编辑器的悬停提示，再用 `Slate.EnableTooltips 1` 恢复。[复现条件与测试](../TESTS.md#tooltip)
+
 ## 接自己的母材质
 
 **最简单的接法只需一个 Lerp。** 假设你想在石头上刷苔藓，R 就是「这里要显示多少苔藓」。没有画过的区域是 0，底材照常显示。
@@ -125,7 +158,7 @@ MyGame
 - **左键绘制，Shift + 左键擦除**。在面板选 R、G、B 或 A，字母键留给视口移动。满强度实心区覆盖旧通道，软边保留渐变。衰减 0 为硬边，1 从中心向外变软。绘制和擦除共用强度与衰减。
 - **[ / ]** 调整半径，**Ctrl + Z** 撤销。面板可按笔撤回和重做。**Esc** 结束绘制，使用吸管时先取消选取。历史点是采样次数，一次拖动可能有很多点。
 - **只画一件物体**时，勾选「仅画选中模型」，在大纲中选中目标或用「指定模型」吸管。关闭「允许跨模型拖画」可以把一次拖动画在起笔物体上。
-- **保存**时保存「顶点色绘制数据」所在关卡。进入模式会复用已有控制器，缺失时自动在持久关卡创建。一个世界只启用一个。子关卡中的控制器要保持加载、可见且解锁。
+- **保存与移动**　笔迹随模型移到目标关卡。升级后，同时加载、显示并解锁涉及的关卡，启用旧控制器，再进入顶点色绘制。检查迁移结果后保存所有涉及的关卡。只打开目标关卡即可核对笔迹。详见[升级说明](../RELEASE.md)。
 - **还原一小块**用 A。要连笔迹记录一起清掉，在「03 数据」核对指定目标，再清除指定或选中模型的遮罩。「清除全部遮罩」作用于当前控制器记录的所有模型。
 - **迁移**前在目标工程安装并启用相同插件，再通过 UE 迁移关卡及依赖。控制器和对象分属不同关卡时应一起处理。迁移、重导和修改拓扑前先备份。详见[已测范围](../TESTS.md)。
 

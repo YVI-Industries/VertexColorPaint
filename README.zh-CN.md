@@ -2,15 +2,19 @@
 
 [English](README.md)　|　**简体中文**　·　[使用说明](docs/GUIDE.zh-CN.md)　·　[设计与取舍](docs/DESIGN.zh-CN.md)　·　[技术参考](docs/REFERENCES.md)　·　[测试记录](TESTS.md)
 
-## 下载插件 · V0.1 Beta
+## 下载插件 · V0.2.2 Beta
 
 **选与你的 UE 版本相同的一行，点击下载。** 纯蓝图工程可用，无需安装 Visual Studio 或运行脚本。
 
 | 你的 UE 版本 | Windows 64 位编辑器 |
 |---|---|
-| UE 5.8.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.8.4-Win64.zip)** |
-| UE 5.6.1 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.6.1-Win64.zip)** |
-| UE 5.5.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.1-beta/VertexColorPaint-v0.1-beta-UE5.5.4-Win64.zip)** |
+| UE 5.8.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.8.4-Win64.zip)** |
+| UE 5.6.1 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.6.1-Win64.zip)** |
+| UE 5.5.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.5.4-Win64.zip)** |
+
+**本版新增**　[材质混合器](docs/GUIDE.zh-CN.md#mixer)支持底层加 R、G、B 三个覆盖层。跨普通子关卡移动模型时，笔迹可随模型转移。
+
+[累计更新与升级说明](RELEASE.md) · [测试记录与已知问题](TESTS.md) · [缩略图悬停闪烁的临时办法](TESTS.md#tooltip)
 
 **下载后放在哪里？**
 
@@ -26,7 +30,7 @@
 
 [YUCHEN VIRTUAL INDUSTRIES](https://github.com/YVI-Industries) · [MIT License](LICENSE)
 
-**V0.1 Beta** · 在 UE5 里，给共用同一模型和材质的物体分别绘制遮罩。保留 Nanite，无需专门展开绘制 UV、增加顶点或启用虚拟纹理。
+**V0.2.2 Beta** · 在 UE5 里，给共用同一模型和材质的物体分别绘制遮罩。保留 Nanite，无需专门展开绘制 UV、增加顶点或启用虚拟纹理。
 
 ![原理示意图。同一个模型和材质，两个组件可以分别画出氧化层和釉面层。](docs/workflow.svg)
 
@@ -60,10 +64,10 @@
 
 ![顶点色绘制的菜单入口与激活提示示意图](docs/mode-menu.zh-CN.svg)
 
-4. 左上角模式菜单选择「顶点色绘制」。在面板中选 R 或 G，按住鼠标左键画。选 A 绘制可恢复底材。试着在其中一个立方体上绘制，确认另一个保持原样。保存控制器所在的关卡。
+4. 左上角模式菜单选择「顶点色绘制」。在面板中选 R 或 G，按住鼠标左键画。选 A 绘制可恢复底材。试着在其中一个立方体上绘制，确认另一个保持原样。保存所有受影响的关卡。
 5. 如果看见的是纯红、绿、蓝，关闭「用示例色预览已绘制遮罩」即可看见真实材质。若没有效果，检查当前材质槽是否实际使用遮罩输出、是否勾选「仅画选中模型」，以及网格是否完成编译。
 
-无需关卡蓝图、逐物体组件或手放控制器。进入模式时会复用已加载关卡中的控制器，找不到时自动在持久关卡创建「顶点色绘制数据」。每个世界只启用一个。若控制器在子关卡，先加载、显示并解锁该子关卡。
+无需手动放置控制器。进入模式后，插件会在模型所属关卡保存笔迹。升级后请同时加载、显示并解锁原关卡和目标关卡，启用旧控制器，再进入绘制模式。检查笔迹后保存所有涉及的关卡。 [本版更新与升级说明](RELEASE.md)
 
 ## 笔刷
 
@@ -92,13 +96,13 @@ R、G、B 和 A 通过面板选择。字母键留给编辑器。衰减 0 是硬�
 ## 保存、复制与迁移
 
 - 笔迹保存在控制器所在的关卡。关闭「启用场景遮罩」可以暂时回到原材质并保留历史。删除控制器会删除它保存的笔迹。
-- 复制前保存并关闭源关卡，打开另一个关卡，在内容浏览器复制源关卡并保存副本。重开副本检查显示数，在副本上追加一笔，再打开原件核对。只复制单个模型不保证复制控制器里的笔迹。
+- 通过关卡面板移动已绘制的 Actor，保存原关卡和目标关卡，再单独打开目标关卡检查。使用编辑器复制 Actor，副本和原件可分别编辑。
 - 跨工程前，在目标工程先安装、启用相同插件。用 UE「迁移」选择关卡并包含依赖，目标选择对方工程的 Content。迁移工具可能同时复制材质和材质函数。打开目标关卡后检查笔迹并重新保存。迁移关卡不会安装 C++ 插件。
-- 验证范围为控制器与网格同处一个普通关卡。控制器与目标分属不同子关卡时应一起迁移并检查引用。世界分区、外部 Actor、大型关卡与跨引擎降级未验收。改拓扑、重导网格或跨关卡移动前先备份。
+- 本版在普通关卡和子关卡中验证。旧笔迹需要有效的模型组件引用。世界分区、外部 Actor 和跨引擎降级未验收。迁移或重导前请备份。
 
 ## 实现与边界
 
-编辑器对源 LOD0 三角面建立空间索引，记录命中面、重心坐标和笔刷参数。已绘制的组件分配独立动态材质实例与按需分块的局部三维缓存，使用普通二维纹理保存缓存页，材质函数按局部位置插值采样。重开关卡时从历史重建。缓存初始最长轴约 512 格，单组件超过 2048 页会降低分辨率并重算。笔迹历史仍占用存储和内存。
+编辑器对源 LOD0 三角面建立空间索引，记录命中面、重心坐标和笔刷参数。已绘制的组件分配独立动态材质实例与按需分块的局部三维缓存，使用普通二维纹理保存缓存页，材质函数按局部位置插值采样。重开关卡时从历史重建。缓存初始最长轴约 512 格，单组件超过 2048 页会降低分辨率并重算。重建时可合并同一组件内相同的上传页。笔迹历史仍占用存储和内存。
 
 适用普通 StaticMeshComponent。ISM、HISM、植被批次、骨骼和动画变形暂不支持。薄壁、非均匀缩放、极小笔刷及 Nanite 表面与源网格差异可能造成偏差。拓扑变化后旧笔迹可能暂停显示。静态网格需要编辑器可访问的源 LOD0。项目发布打包、运行时绘制及大规模性能均不在本次验收范围。
 
