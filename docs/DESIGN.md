@@ -52,3 +52,7 @@ Blend base and oxide with R, then blend that result with glaze using G. Each lay
 [Validation notes](../TESTS.md) cover duplication, migration and reloading. Useful reports include the UE patch version, Nanite setting, mesh scale, level structure, brush settings and expected result. Thin walls, long histories and cross-sublevel migration deserve more testing. Use assets you can share.
 
 The artist provided the problem, interaction design, quarry trials and feedback. Codex assisted with research, implementation, debugging, automation and documentation. The discarded approaches are included so others can improve on them.
+
+## Stroke undo
+
+Stroke commands use a transient transaction object to update only affected bindings. The last 50 batches are eligible per editor world. Modified mask pages are cached in CPU memory with LZ4 and a raw fallback. The 128 MiB budget covers retained page payloads across caches. Allocator overhead, other undo data and GPU textures are separate. When pages are evicted or the resolution changes, the affected mask can be replayed from saved samples.

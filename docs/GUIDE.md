@@ -1,6 +1,6 @@
 # User guide · Vertex Color Paint
 
-[Home](../README.md) · [简体中文](GUIDE.zh-CN.md) · V0.2.2 Beta · UE5 Editor
+[Home](../README.md) · [简体中文](GUIDE.zh-CN.md) · V0.2.3 Beta · UE5 Editor
 
 [Material Mixer](#mixer) · [Upgrading and known issues](../RELEASE.md) · [Hover flicker](../TESTS.md#tooltip)
 
@@ -12,13 +12,13 @@
 
 | Your UE version | Windows 64-bit editor |
 |---|---|
-| UE 5.8.4 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.8.4-Win64.zip)** |
-| UE 5.6.1 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.6.1-Win64.zip)** |
-| UE 5.5.4 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.5.4-Win64.zip)** |
+| UE 5.8.4 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.3-beta/VertexColorPaint-v0.2.3-beta-UE5.8.4-Win64.zip)** |
+| UE 5.6.1 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.3-beta/VertexColorPaint-v0.2.3-beta-UE5.6.1-Win64.zip)** |
+| UE 5.5.4 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.3-beta/VertexColorPaint-v0.2.3-beta-UE5.5.4-Win64.zip)** |
 
 ### 1 · Extract in Downloads
 
-Close UE. For UE 5.8.4 the file should be named **`VertexColorPaint-v0.2.2-beta-UE5.8.4-Win64.zip`**.
+Close UE. For UE 5.8.4 the file should be named **`VertexColorPaint-v0.2.3-beta-UE5.8.4-Win64.zip`**.
 
 Right-click the ZIP → **Extract All** → keep the default location → **Extract**. Open the extracted folder. Look inside **`VertexColorPaint`** for `VertexColorPaint.uplugin`, `Binaries` and `Content`. Go back up one level and copy the entire **`VertexColorPaint`** folder.
 
@@ -74,6 +74,17 @@ Use your usual lit level or create a level from **File → New Level → Basic**
 | Press Esc, save the level and reopen | Both cubes still use the template. The marks stay on the left cube |
 
 **Why does B look like an eraser?** The three layers are base, R and G. B is available for your own effect. Painting B replaces existing R and G weights. Enable **Preview painted masks in RGB** to inspect the blue mask, then turn it off to view the material.
+
+<a id="tips"></a>
+## Brush alpha and My brushes
+
+**Last 50 strokes**  Models in the same editor world share one undo window. One drag counts once, even across meshes. Erasing also counts. After stroke 51, strokes 2–51 remain eligible and stroke 1 stays visible. Painting after undo clears the redo branch. Reopening a saved map retains the masks and starts a new undo session. Ctrl+Z also depends on the editor transaction history.
+
+**Brush alpha**  Choose the round or cloud tip under Brush. Drop a custom texture to use a transparent PNG or grayscale mask. Clear it to return to the cloud. Expand Alpha Settings for channel, rotation, aspect ratio, horizontal and vertical mirroring, intensity and contrast.
+
+**My brushes**  Name a preset and save it. Click its thumbnail to recall the tip, radius, strength, falloff and flow while keeping the current paint channel and selection. Right-click to rename, duplicate, overwrite or delete. Presets live in your per-project editor settings and reference custom textures by path. Keep those assets available.
+
+**Selected models only**  Fixed a case where selecting a model prevented painting. With the option on, an empty selection blocks painting. Mask resolution still limits fine dots. VT is optional.
 
 <a id="mixer"></a>
 ## Material Mixer

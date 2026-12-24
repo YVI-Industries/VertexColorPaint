@@ -1,6 +1,6 @@
 # 使用说明 · 顶点色绘制
 
-[返回首页](../README.zh-CN.md) · [English](GUIDE.md) · V0.2.2 Beta · UE5 编辑器
+[返回首页](../README.zh-CN.md) · [English](GUIDE.md) · V0.2.3 Beta · UE5 编辑器
 
 [新增材质混合器](#mixer) · [升级与已知问题](../RELEASE.md) · [悬停闪烁](../TESTS.md#tooltip)
 
@@ -12,13 +12,13 @@
 
 | 你的 UE 版本 | Windows 64 位编辑器 |
 |---|---|
-| UE 5.8.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.8.4-Win64.zip)** |
-| UE 5.6.1 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.6.1-Win64.zip)** |
-| UE 5.5.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.5.4-Win64.zip)** |
+| UE 5.8.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.3-beta/VertexColorPaint-v0.2.3-beta-UE5.8.4-Win64.zip)** |
+| UE 5.6.1 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.3-beta/VertexColorPaint-v0.2.3-beta-UE5.6.1-Win64.zip)** |
+| UE 5.5.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.3-beta/VertexColorPaint-v0.2.3-beta-UE5.5.4-Win64.zip)** |
 
 ### 1 · 解压到「下载」
 
-关闭 UE。以 UE 5.8.4 为例，下载到的文件名应该是 **`VertexColorPaint-v0.2.2-beta-UE5.8.4-Win64.zip`**。
+关闭 UE。以 UE 5.8.4 为例，下载到的文件名应该是 **`VertexColorPaint-v0.2.3-beta-UE5.8.4-Win64.zip`**。
 
 右键 ZIP → **全部解压缩** → 保留默认位置 → **提取**。打开解压出来的文件夹，找到 **`VertexColorPaint`**。打开它能看见 `VertexColorPaint.uplugin`、`Binaries` 和 `Content`。返回上一级，复制整个 **`VertexColorPaint`** 文件夹。
 
@@ -74,6 +74,17 @@ MyGame
 | 按 Esc 退出，保存关卡后重新打开 | 两个物体仍共享模板，已画的部分只跟随左边物体 |
 
 **为什么画 B 看起来像擦除了？** 模板的三层是底材、R、G。B 留给你自己接效果，画 B 会覆盖已有 R、G。打开「用示例色预览已绘制遮罩」能看到蓝色权重，关闭后回到真实材质。
+
+<a id="tips"></a>
+## 笔刷 Alpha 与我的笔刷
+
+**最近 50 笔**　同一编辑器世界里的模型共享撤销次数。按下并拖动一次算一笔，即使跨过多个模型。擦除也算一笔。画到第 51 笔时保留第 2 至第 51 笔，第 1 笔的效果仍在。撤销后落下新笔会清空原来的重做分支。保存并重新打开地图后，笔迹保留，撤销记录从新会话开始。Ctrl+Z 同时受 UE 编辑器事务历史限制。
+
+**笔刷 Alpha**　在「02 笔刷」选择圆形或云雾遮罩。拖入自定义贴图即可使用透明 PNG 或灰度图，清空贴图后恢复内置云雾。展开「Alpha 设置」可以选择读取通道，调整旋转、宽高比、水平和垂直镜像、灰度强度及对比度。
+
+**我的笔刷**　输入名称并保存，点击缩略图即可恢复 Alpha、半径、强度、衰减和流动。右键可以重命名、复制、覆盖或删除。预设保存在当前工程的个人编辑器配置中。自定义贴图按路径引用，请保留原贴图。切换预设会保留绘制通道和模型选择。
+
+**仅画选中模型**　修复已选中模型却无法落笔的问题。开启后先选中目标，空选时不会落笔。细小散点仍受模型遮罩精度限制，无需开启 VT。
 
 <a id="mixer"></a>
 ## 材质混合器

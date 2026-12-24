@@ -2,17 +2,17 @@
 
 [English](README.md)　|　**简体中文**　·　[使用说明](docs/GUIDE.zh-CN.md)　·　[设计与取舍](docs/DESIGN.zh-CN.md)　·　[技术参考](docs/REFERENCES.md)　·　[测试记录](TESTS.md)
 
-## 下载插件 · V0.2.2 Beta
+## 下载插件 · V0.2.3 Beta
 
 **选与你的 UE 版本相同的一行，点击下载。** 纯蓝图工程可用，无需安装 Visual Studio 或运行脚本。
 
 | 你的 UE 版本 | Windows 64 位编辑器 |
 |---|---|
-| UE 5.8.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.8.4-Win64.zip)** |
-| UE 5.6.1 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.6.1-Win64.zip)** |
-| UE 5.5.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.5.4-Win64.zip)** |
+| UE 5.8.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.3-beta/VertexColorPaint-v0.2.3-beta-UE5.8.4-Win64.zip)** |
+| UE 5.6.1 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.3-beta/VertexColorPaint-v0.2.3-beta-UE5.6.1-Win64.zip)** |
+| UE 5.5.4 | **[⬇ 下载插件 · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.3-beta/VertexColorPaint-v0.2.3-beta-UE5.5.4-Win64.zip)** |
 
-**本版新增**　[材质混合器](docs/GUIDE.zh-CN.md#mixer)支持底层加 R、G、B 三个覆盖层。跨普通子关卡移动模型时，笔迹可随模型转移。
+**本版更新**　自定义 Alpha、个人笔刷预设和跨模型 50 笔撤销。改善起笔与撤销卡顿，修复「仅画选中模型」。
 
 [累计更新与升级说明](RELEASE.md) · [测试记录与已知问题](TESTS.md) · [缩略图悬停闪烁的临时办法](TESTS.md#tooltip)
 
@@ -28,9 +28,24 @@
 >
 > 如果文件名是 `VertexColorPaint-main.zip`，你拿到的是源码。只想画画，直接选上表里的版本。
 
+## 笔刷更新 · v0.2.3 Beta
+
+<table>
+<tr>
+<td width="40%" valign="top"><a href="docs/brush-panel-023.png"><img src="docs/brush-panel-023.png" width="350" alt="UE5 顶点色绘制面板，展开了 Alpha 设置"></a></td>
+<td valign="top">
+<p><strong>用贴图画出笔触</strong><br>点圆形图标使用默认笔刷，点棋盘格图标切换到云雾遮罩。把已导入的透明 PNG 或灰度图拖进「自定义贴图」，就能换成自己的笔头。</p>
+<p><strong>调整 Alpha</strong><br>展开「Alpha 设置」，选取通道，旋转或镜像笔头。调整宽高比、灰度强度和对比度，控制笔触的形状与浓淡。</p>
+<p><strong>保存常用笔刷</strong><br>输入名称，点击「保存预设」。下次点一下缩略图，就能恢复笔头、半径、强度、衰减和流动设置。</p>
+<p><strong>跨模型撤销最近 50 笔</strong><br>先在石头 A 上画一笔，再在石头 B 上画两笔。连续撤销三次，两块石头都恢复到这三笔之前的状态。一次拖过多个模型也只算一笔。</p>
+<p><a href="docs/GUIDE.zh-CN.md#tips">笔刷使用说明</a> · <a href="docs/brush-panel-023.png">查看原图</a></p>
+</td>
+</tr>
+</table>
+
 [YUCHEN VIRTUAL INDUSTRIES](https://github.com/YVI-Industries) · [MIT License](LICENSE)
 
-**V0.2.2 Beta** · 在 UE5 里，给共用同一模型和材质的物体分别绘制遮罩。保留 Nanite，无需专门展开绘制 UV、增加顶点或启用虚拟纹理。
+**V0.2.3 Beta** · 在 UE5 里，给共用同一模型和材质的物体分别绘制遮罩。保留 Nanite，无需专门展开绘制 UV、增加顶点或启用虚拟纹理。
 
 ![原理示意图。同一个模型和材质，两个组件可以分别画出氧化层和釉面层。](docs/workflow.svg)
 

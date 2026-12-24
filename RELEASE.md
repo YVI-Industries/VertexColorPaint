@@ -1,24 +1,45 @@
-# Vertex Color Paint v0.2.2 Beta
+# Vertex Color Paint v0.2.3 Beta
 
-**材质混合器与跨关卡绘制 · Material Mixer and sublevel painting**
+**笔刷 Alpha 与个人预设 · Brush alpha and personal presets**
 
-从公开版 v0.1 Beta 升级的用户可以直接安装本版。按编辑器的完整版本下载 **Win64 ZIP**，纯蓝图工程也能用。
+从 v0.2.2 Beta 升级的用户可以直接安装本版。按编辑器的完整版本下载 **Win64 ZIP**，纯蓝图工程也能用。
 
-Upgrading from v0.1 Beta? Install this version directly. Pick the **Win64 ZIP** for your exact editor version. Blueprint-only projects are supported.
+Upgrading from v0.2.2 Beta? Install this version directly. Pick the **Win64 ZIP** for your exact editor version. Blueprint-only projects are supported.
 
 | UE | Win64 Editor · 免编译 / Ready to use |
 |---|---|
-| 5.8.4 | **[下载插件 / Download ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.8.4-Win64.zip)** |
-| 5.6.1 | **[下载插件 / Download ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.6.1-Win64.zip)** |
-| 5.5.4 | **[下载插件 / Download ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.5.4-Win64.zip)** |
+| 5.8.4 | **[下载插件 / Download ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.3-beta/VertexColorPaint-v0.2.3-beta-UE5.8.4-Win64.zip)** |
+| 5.6.1 | **[下载插件 / Download ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.3-beta/VertexColorPaint-v0.2.3-beta-UE5.6.1-Win64.zip)** |
+| 5.5.4 | **[下载插件 / Download ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.3-beta/VertexColorPaint-v0.2.3-beta-UE5.5.4-Win64.zip)** |
 
-[中文安装与绘制](docs/GUIDE.zh-CN.md) · [English guide](docs/GUIDE.md) · [测试记录 / Test report](TESTS.md) · [SHA-256](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/SHA256SUMS.txt)
+[中文安装与绘制](docs/GUIDE.zh-CN.md) · [English guide](docs/GUIDE.md) · [测试记录 / Test report](TESTS.md) · [SHA-256](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.3-beta/SHA256SUMS.txt)
 
 备份工程并关闭 UE，将解压出的 `VertexColorPaint` 放入 `.uproject` 同级的 `Plugins`。更新时替换旧版，保留一份安装。打开「编辑 → 插件」，确认 **Vertex Color Paint** 和 **Mesh Painting** 已启用。
 
 Back up the project and close UE. Extract `VertexColorPaint` into `Plugins` beside your `.uproject`. Replace any previous copy. Enable **Vertex Color Paint** and **Mesh Painting** under **Edit → Plugins**.
 
 ## 中文更新说明
+
+<details>
+<summary>查看 UE5 笔刷面板</summary>
+
+<a href="docs/brush-panel-023.png"><img src="docs/brush-panel-023.png" width="440" alt="顶点色绘制面板，已展开 Alpha 设置"></a>
+
+</details>
+
+**最近 50 笔**　同一编辑器世界里的模型共享撤销次数。按下并拖动一次算一笔，即使跨过多个模型。擦除也算一笔。画到第 51 笔时保留第 2 至第 51 笔，第 1 笔的效果仍在。撤销后落下新笔会清空原来的重做分支。保存并重新打开地图后，笔迹保留，撤销记录从新会话开始。Ctrl+Z 同时受 UE 编辑器事务历史限制。
+
+**改善起笔卡顿**　绘制和擦除共用增量撤销记录，按下和松开鼠标时无需完整复制已有笔迹。保留 Ctrl+Z、面板撤销和重做，关卡存储格式不变。
+
+**笔刷 Alpha**　在「02 笔刷」选择圆形或云雾遮罩。拖入自定义贴图即可使用透明 PNG 或灰度图，清空贴图后恢复内置云雾。展开「Alpha 设置」可以选择读取通道，调整旋转、宽高比、水平和垂直镜像、灰度强度及对比度。
+
+**我的笔刷**　输入名称并保存，点击缩略图即可恢复 Alpha、半径、强度、衰减和流动。右键可以重命名、复制、覆盖或删除。预设保存在当前工程的个人编辑器配置中。自定义贴图按路径引用，请保留原贴图。切换预设会保留绘制通道和模型选择。
+
+**仅画选中模型**　修复已选中模型却无法落笔的问题。开启后先选中目标，空选时不会落笔。细小散点仍受模型遮罩精度限制，无需开启 VT。
+
+内置遮罩已缩为 512 × 512。提供圆形和云雾两种内置笔头。自定义贴图与已保存的笔迹不变。
+
+以下为此前版本功能回顾与兼容说明。
 
 ### 用现有材质画苔藓、积雪和湿痕
 
@@ -28,7 +49,7 @@ Back up the project and close UE. Extract `VertexColorPaint` into `Plugins` besi
 
 混合器基于 Fab 的 `M_MS_Base` 或 `M_MS_Base_VT`，读取基础色、法线、ORM 三类贴图。各层可分别调整平铺、颜色、亮度、对比度、饱和度、粗糙度、法线强度、AO 和高光。普通贴图和 VT 混选时，插件先征求确认，只转换副本。原始贴图和项目设置保持不变。基础绘制无需启用 VT 或 RVT。详见[混合器说明](docs/GUIDE.zh-CN.md#mixer)。
 
-### 本次累计更新
+### 此前版本累计更新
 
 - **关卡与笔迹**　多个普通子关卡可以同时显示遮罩。通过关卡面板移动已绘制的 Actor 时，笔迹跟随移动。复制 Actor 后可以独立绘制。跨关卡的一笔支持一起撤销和重做。
 - **切换场景**　修复绘制模式下切换地图时旧世界可能无法释放的问题，修复部分蓝图组件重开后遮罩不显示的问题。移动或复制时排除临时材质实例。
@@ -47,6 +68,27 @@ Back up the project and close UE. Extract `VertexColorPaint` into `Plugins` besi
 - **低强度绘制可能露底。** 在已覆盖的材质上换通道轻刷，过渡区可能露出原始底材。建议先在副本试画，检查交界处。单选编号和低强度露底仍待修复。
 
 ## English release notes
+
+<details>
+<summary>View the English brush panel guide</summary>
+
+<a href="docs/brush-panel-023-en.png"><img src="docs/brush-panel-023-en.png" width="440" alt="Brush controls with Alpha Settings expanded"></a>
+
+</details>
+
+**Last 50 strokes**  Models in the same editor world share one undo window. One drag counts once, even across meshes. Erasing also counts. After stroke 51, strokes 2–51 remain eligible and stroke 1 stays visible. Painting after undo clears the redo branch. Reopening a saved map retains the masks and starts a new undo session. Ctrl+Z also depends on the editor transaction history.
+
+**Stroke latency**  Painting and erasing now use incremental undo records. Mouse press and release no longer need a full history snapshot. Ctrl+Z, panel undo/redo and the saved map format are preserved.
+
+**Brush alpha**  Choose the round or cloud tip under Brush. Drop a custom texture to use a transparent PNG or grayscale mask. Clear it to return to the cloud. Expand Alpha Settings for channel, rotation, aspect ratio, horizontal and vertical mirroring, intensity and contrast.
+
+**My brushes**  Name a preset and save it. Click its thumbnail to recall the tip, radius, strength, falloff and flow while keeping the current paint channel and selection. Right-click to rename, duplicate, overwrite or delete. Presets live in your per-project editor settings and reference custom textures by path. Keep those assets available.
+
+**Selected models only**  Fixed a case where selecting a model prevented painting. With the option on, an empty selection blocks painting. Mask resolution still limits fine dots. VT is optional.
+
+The built-in mask now ships at 512 × 512. The two built-in tips are round and cloud. Custom textures and saved strokes are unchanged.
+
+The sections below recap earlier features and compatibility notes.
 
 ### Paint surfaces from existing materials
 
@@ -76,6 +118,6 @@ Back up the levels. Load, show and unlock the old and new levels together. Enabl
 
 Ordinary static mesh components only. ISM, HISM, foliage batches and skeletal meshes are unsupported. World Partition, external actors, cooked games and other engine builds remain unverified.
 
-**源码 / Source**　`VertexColorPaint-v0.2.2-beta-GitHub.zip` 和 GitHub 自动生成的 Source code 均需编译。Both source archives require compilation. [Build guide](docs/GUIDE.md#build-source)
+**源码 / Source**　`VertexColorPaint-v0.2.3-beta-GitHub.zip` 和 GitHub 自动生成的 Source code 均需编译。Both source archives require compilation. [Build guide](docs/GUIDE.md#build-source)
 
 [MIT License](LICENSE) · YUCHEN VIRTUAL INDUSTRIES · AI technical collaborator · OpenAI Codex

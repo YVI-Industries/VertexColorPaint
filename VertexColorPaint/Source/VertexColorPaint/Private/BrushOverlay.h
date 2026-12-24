@@ -28,6 +28,37 @@ struct FVCPBrushOverlay
         AxisY=Transform.TransformVector(Y);
     }
 
+    void Preview(const FVCPTip& Tip,double Radius,float Falloff,FLinearColor Color) const
+    {
+        constexpr int Steps=48;
+        int Row[Steps+1];
+        auto* Batch=Canvas.GetBatchedElements(FCanvas::ET_Triangle,nullptr,GWhiteTexture,
+            SE_BLEND_Translucent,FDepthFieldGlowInfo(),false);
+        for(int Y=0;Y<=Steps;++Y)
+        {
+            int Prev=-1,Above=-1;
+            for(int X=0;X<=Steps;++X)
+            {
+                float U=2.f*X/Steps-1,V=2.f*Y/Steps-1;
+                FVector4 Clip=Center+AxisX*(U*Radius)+AxisY*(V*Radius);
+                FVector2D Pt;
+                int Id=-1,Top=Y?Row[X]:-1;
+                if(Clip.W>.001 && Clip.Z<=Clip.W && View.ScreenToPixel(Clip,Pt))
+                {
+                    float D=FMath::Max(FMath::Abs(U),FMath::Abs(V));
+                    Color.A=.55f*Tip.Sample(U,V)*(Falloff>0?FMath::Min(1.f,(1-D)/Falloff):1.f);
+                    Id=Batch->AddVertex(FVector4(Pt.X,Pt.Y,0,1),FVector2D::ZeroVector,Color,FHitProxyId());
+                    if(Prev>=0 && Above>=0 && Top>=0)
+                    {
+                        Batch->AddTriangle(Above,Top,Id,GWhiteTexture,SE_BLEND_Translucent);
+                        Batch->AddTriangle(Above,Id,Prev,GWhiteTexture,SE_BLEND_Translucent);
+                    }
+                }
+                Above=Top; Prev=Row[X]=Id;
+            }
+        }
+    }
+
     void Ring(double Radius,float Width,FLinearColor Color) const
     {
         constexpr int32 Steps=96;

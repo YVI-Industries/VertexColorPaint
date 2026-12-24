@@ -5,6 +5,7 @@
 #include "Hash/xxhash.h"
 #include "TextureResource.h"
 #include "RHI.h"
+#include "Misc/Compression.h"
 #if WITH_EDITOR
 #include "MeshPaintHelpers.h"
 #endif
@@ -40,13 +41,48 @@ struct FVCPMaskCache
     FVector3f LocalSize=FVector3f::ZeroVector;
     // Keep a small, bounded undo delta for interactive strokes. The authored data
     // remains authoritative on disk and for edits older than the delta window.
+    // Only the game thread creates deltas. Retain compressed pre-edit pages
+    // across models with a shared payload budget, never a per-mesh reservation.
     struct FDelta
     {
         int32 Begin=0,Stroke=0;
-        TMap<int32,TArray<FColor>> Before;
+        TMap<int32,TArray<uint8>> Before;
         bool Valid=true;
+        static void Reserve(const TSharedPtr<FDelta>& Current,int32 Size)
+        {
+            struct FEntry { TWeakPtr<FDelta> Owner; int64 Bytes; };
+            static TArray<FEntry> Queue;
+            static int64 Total=0;
+            if(Queue.IsEmpty() || Queue.Last().Owner.Pin()!=Current)
+            {
+                for(int32 I=Queue.Num()-1;I>=0;--I)
+                    if(!Queue[I].Owner.IsValid()){Total-=Queue[I].Bytes;Queue.RemoveAt(I);}
+                Queue.Add(FEntry{Current,0});
+            }
+            Queue.Last().Bytes+=Size;
+            Total+=Size;
+            while(Total>128LL*1024*1024 && Queue.Num())
+            {
+                if(auto Old=Queue[0].Owner.Pin()){Old->Before.Empty();Old->Valid=false;}
+                Total-=Queue[0].Bytes;
+                Queue.RemoveAt(0);
+            }
+        }
     };
-    TArray<FDelta> Deltas;
+    TArray<TSharedPtr<FDelta>> Deltas;
+    void RememberPage(int32 Page)
+    {
+        auto& Delta=Deltas.Last();
+        if(!Delta->Valid || Delta->Before.Contains(Page))return;
+        constexpr int32 Bytes=PageSize*sizeof(FColor);
+        uint8 Packed[Bytes];
+        int32 Size=Bytes;
+        const auto* Raw=reinterpret_cast<const uint8*>(Atlas.GetData()+TableSize+Page*PageSize);
+        const bool Compressed=FCompression::CompressMemory(NAME_LZ4,Packed,Size,Raw,Bytes) && Size<Bytes;
+        if(!Compressed)Size=Bytes;
+        FDelta::Reserve(Delta,Size);
+        if(Delta->Valid)Delta->Before.Add(Page).Append(Compressed?Packed:Raw,Size);
+    }
     TArray<FVCPSceneDab> Baked;
     bool Interactive=false;
 
@@ -63,7 +99,7 @@ struct FVCPMaskCache
             const auto& B=Layer.Dabs[I];
             const auto& X=A.Mark;
             const auto& Y=B.Mark;
-            Rebuild=A.Stroke!=B.Stroke || A.Hardness!=B.Hardness || A.bAdditive!=B.bAdditive ||
+            Rebuild=A.bFilterTip!=B.bFilterTip || A.TipIndex!=B.TipIndex || A.TipX!=B.TipX || A.TipY!=B.TipY || A.Stroke!=B.Stroke || A.Hardness!=B.Hardness || A.bAdditive!=B.bAdditive ||
                 A.bMeshBrush!=B.bMeshBrush || A.Metric!=B.Metric || A.TargetValue!=B.TargetValue ||
                 A.bReplaceChannels!=B.bReplaceChannels || A.bRestoreAll!=B.bRestoreAll ||
                 X.Ink!=Y.Ink || X.Weight!=Y.Weight || X.Radius!=Y.Radius || X.Join!=Y.Join ||
@@ -71,14 +107,19 @@ struct FVCPMaskCache
         }
         while(!Rebuild && Applied>Layer.Dabs.Num())
         {
-            if(!Deltas.Num() || !Deltas.Last().Valid || Deltas.Last().Begin<Layer.Dabs.Num())
+            if(!Deltas.Num() || !Deltas.Last()->Valid || Deltas.Last()->Begin<Layer.Dabs.Num())
             { Rebuild=true;break; }
-            const auto& Change=Deltas.Last();
+            const auto& Change=*Deltas.Last();
             for(const auto& Item:Change.Before)
             {
-                FMemory::Memcpy(Atlas.GetData()+TableSize+Item.Key*PageSize,Item.Value.GetData(),PageSize*sizeof(FColor));
+                auto* Dest=Atlas.GetData()+TableSize+Item.Key*PageSize;
+                constexpr int32 Bytes=PageSize*sizeof(FColor);
+                if(Item.Value.Num()==Bytes)FMemory::Memcpy(Dest,Item.Value.GetData(),Bytes);
+                else if(!FCompression::UncompressMemory(NAME_LZ4,Dest,Bytes,Item.Value.GetData(),Item.Value.Num()))
+                {Rebuild=true;break;}
                 if(!Changed[Item.Key]){Changed[Item.Key]=true;Dirty.Add(Item.Key);}
             }
+            if(Rebuild)break;
             Applied=Change.Begin;
             Baked.SetNum(Applied);
             Deltas.Pop();Passes.Reset();
@@ -108,9 +149,9 @@ struct FVCPMaskCache
         return X*X*(3.f-2.f*X);
     }
     // Replay the same additive brush stamps for slow and fast viewport drags.
-    bool Stamp(const FVCPSceneDab& Dab,const FVCPMark* Prior,bool* RestoreHit=nullptr)
+    bool Stamp(const FVCPSceneDab& Dab,const FVCPMark* Prior,bool* RestoreHit=nullptr,const FVCPTip* Tip=nullptr)
     {
-        if(!Dab.bMeshBrush || !Prior || !Dab.Mark.Join)return Deposit(Dab,Prior,RestoreHit);
+        if(!Dab.bMeshBrush || !Prior || !Dab.Mark.Join)return Deposit(Dab,Prior,RestoreHit,Tip);
         const float Distance=((Dab.Mark.Point-Prior->Point)*Dab.Metric).Size();
         const int Steps=FMath::Clamp(FMath::RoundToInt(Distance/FMath::Max(.001f,.25f*Dab.Mark.Radius)),1,32);
         FVCPSceneDab Part=Dab;
@@ -119,14 +160,14 @@ struct FVCPMaskCache
             const float T=float(I)/Steps;
             Part.Mark.Point=FMath::Lerp(Prior->Point,Dab.Mark.Point,T);
             Part.Mark.Normal=FMath::Lerp(Prior->Normal,Dab.Mark.Normal,T).GetSafeNormal();
-            if(!Deposit(Part,nullptr,RestoreHit))return false;
+            if(!Deposit(Part,nullptr,RestoreHit,Tip))return false;
             if(RestoreHit && *RestoreHit)return true;
         }
-        return Deposit(Dab,nullptr,RestoreHit);
+        return Deposit(Dab,nullptr,RestoreHit,Tip);
     }
     // Use the exact same interpolated footprint and quantized weight for the
     // read-only restore probe. Never allocate a page or touch undo for a miss.
-    bool Deposit(const FVCPSceneDab& Dab,const FVCPMark* Prior,bool* RestoreHit=nullptr)
+    bool Deposit(const FVCPSceneDab& Dab,const FVCPMark* Prior,bool* RestoreHit=nullptr,const FVCPTip* Tip=nullptr)
     {
         const auto& M=Dab.Mark;
         const int32 Channel=int32(M.Ink);
@@ -145,7 +186,7 @@ struct FVCPMaskCache
         const int Max=Resolution-1;
         const FVector3f Metric=Native?Dab.Metric.ComponentMax(FVector3f(1.e-6f)):FVector3f::OneVector;
         const FVector3f N=(M.Normal/Metric).GetSafeNormal();
-        const FVector3f Span=Native?(FVector3f(1.415f*R)/Metric).ComponentMin(FVector3f(1024)):FVector3f(R);
+        const FVector3f Span=Native?(FVector3f((Tip?1.733f:1.415f)*R)/Metric).ComponentMin(FVector3f(1024)):FVector3f(R);
         const FVector3f MinP=P.ComponentMin(Q)-Span;
         const FVector3f MaxP=P.ComponentMax(Q)+Span;
 #if WITH_EDITOR
@@ -154,6 +195,10 @@ struct FVCPMaskCache
 #endif
         const float InnerRadius=FMath::Clamp(Dab.Hardness,0.f,1.f)*R;
         const float Range=R-InnerRadius;
+        // Sample a projected cell footprint for small tips only. Keep old stamps exact.
+        const float Du=Tip && Dab.bFilterTip ? (Dab.TipX*Metric).Size()/R : 0.f;
+        const float Dv=Tip && Dab.bFilterTip ? (Dab.TipY*Metric).Size()/R : 0.f;
+        const int Count=FMath::Max(Du,Dv)>.20f?5:FMath::Max(Du,Dv)>.055f?3:1;
         auto Floor=[Max](float X){return FMath::Clamp(FMath::FloorToInt(X),0,Max);};
         const FIntVector Lo(Floor(MinP.X),Floor(MinP.Y),Floor(MinP.Z));
         const FIntVector Hi(FMath::Min(MaxCell.X,Floor(MaxP.X)),FMath::Min(MaxCell.Y,Floor(MaxP.Y)),FMath::Min(MaxCell.Z,Floor(MaxP.Z)));
@@ -177,7 +222,7 @@ struct FVCPMaskCache
             {
                 const FVector3f V=(Center-P)*Metric;
                 const float Z=V|N;
-                if(FMath::Abs(Z)>R+13.f || V.SizeSquared()-Z*Z>FMath::Square(R+13.f))continue;
+                if(FMath::Abs(Z)>R+13.f || V.SizeSquared()-Z*Z>FMath::Square((Tip?1.415f:1.f)*R+13.f))continue;
             }
             else if(PlaneDistance(Center)>Depth+13.f || SegDistanceSq(Center)>FMath::Square(R+13.f))continue;
             const int Index=Bx+32*By+1024*Bz;
@@ -195,7 +240,27 @@ struct FVCPMaskCache
                 {
                     const FVector3f Relative=(V-P)*Metric;
                     const float Plane=FMath::Abs(Relative|N);
-                    const float RadialSq=FMath::Max(0.f,Relative.SizeSquared()-Plane*Plane);
+                    float RadialSq=FMath::Max(0.f,Relative.SizeSquared()-Plane*Plane);
+                    float Opacity=1;
+                    if(Tip)
+                    {
+                        const float U=Relative|Dab.TipX,VCoord=Relative|Dab.TipY;
+                        RadialSq=FMath::Max(U*U,VCoord*VCoord);
+                        if(Plane>R || RadialSq>R*R)continue;
+                        Opacity=Tip->Sample(U/R,VCoord/R);
+                        if(Count>1 && Opacity<1)
+                        {
+                            float Peak=Opacity,Sum=0;
+                            for(int J=-Count/2;J<=Count/2;++J)
+                            for(int I=-Count/2;I<=Count/2;++I)
+                            {
+                                const float A=Tip->Sample(U/R+I*(Du/Count),VCoord/R+J*(Dv/Count));
+                                Sum+=A; Peak=FMath::Max(Peak,A);
+                            }
+                            Opacity=FMath::Max(Opacity,.5f*(Peak+Sum/(Count*Count)));
+                        }
+                        if(Opacity<=0)continue;
+                    }
                     if(Plane>R || RadialSq>R*R)continue;
                     // Vertex Paint passes BrushDepth (radius) as inner depth. Only
                     // tangent distance fades within that depth, in both directions.
@@ -207,6 +272,7 @@ struct FVCPMaskCache
                         const float Dist=RadialSq>KINDA_SMALL_NUMBER?FMath::Sqrt(RadialSq):0.f;
                         W=(Dist>InnerRadius && Range>0 ? 1.f-(Dist-InnerRadius)/Range : 1.f)*FMath::Abs(M.Weight);
                     }
+                    W*=Opacity;
                 }
                 else
                 {
@@ -304,13 +370,7 @@ struct FVCPMaskCache
                 }
                 else Selected=uint8(Value);
                 if(Next==Texel)continue;
-                if(Interactive && Deltas.Num() && Deltas.Last().Valid && !Deltas.Last().Before.Contains(Page))
-                {
-                    auto& Change=Deltas.Last();
-                    if(Change.Before.Num()<64)
-                        Change.Before.Add(Page).Append(Atlas.GetData()+TableSize+Page*PageSize,PageSize);
-                    else {Change.Before.Reset();Change.Valid=false;}
-                }
+                if(Interactive && Deltas.Num())RememberPage(Page);
                 Texel=Next;
                 if(!Changed[Page]){Changed[Page]=true;Dirty.Add(Page);}
             }
@@ -324,14 +384,22 @@ struct FVCPMaskCache
         Interactive=bInteractive;
         while(Applied<L.Dabs.Num())
         {
-            if(Interactive && (!Deltas.Num() || Deltas.Last().Stroke!=L.Dabs[Applied].Stroke))
+            if(Interactive && (!Deltas.Num() || Deltas.Last()->Stroke!=L.Dabs[Applied].Stroke))
             {
-                if(Deltas.Num()>=3)Deltas.RemoveAt(0);
-                auto& Change=Deltas.AddDefaulted_GetRef();
+                if(Deltas.Num()>=50)Deltas.RemoveAt(0);
+                auto& Change=*Deltas.Add_GetRef(MakeShared<FDelta>());
                 Change.Begin=Applied;
                 Change.Stroke=L.Dabs[Applied].Stroke;
             }
-            if(!Stamp(L.Dabs[Applied],Applied?&L.Dabs[Applied-1].Mark:nullptr))
+            const int32 TipId=L.Dabs[Applied].TipIndex;
+            const auto* Tip=L.Tips.IsValidIndex(TipId)?&L.Tips[TipId]:nullptr;
+            if(TipId!=INDEX_NONE && (!Tip || !Tip->Valid()))
+            {
+                // Invalid references cannot be fixed by reducing resolution.
+                Baked.Add(L.Dabs[Applied++]);
+                continue;
+            }
+            if(!Stamp(L.Dabs[Applied],Applied?&L.Dabs[Applied-1].Mark:nullptr,nullptr,Tip))
             {
                 // At 128^3 there are only 512 possible pages. Never discard history to meet the budget.
                 Reset(Resolution/2);Interactive=false;

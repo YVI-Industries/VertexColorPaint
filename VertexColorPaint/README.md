@@ -1,6 +1,6 @@
 # Vertex Color Paint · 插件源码
 
-**[Download a ready-to-use plugin · 下载免编译插件](https://github.com/YVI-Industries/VertexColorPaint/releases/tag/v0.2.2-beta)**
+**[Download a ready-to-use plugin · 下载免编译插件](https://github.com/YVI-Industries/VertexColorPaint/releases/tag/v0.2.3-beta)**
 
 Choose the Win64 ZIP matching your editor. Extract it and copy the resulting `VertexColorPaint` folder into `Plugins` beside your `.uproject`. [Installation guide](../docs/GUIDE.md#install)
 

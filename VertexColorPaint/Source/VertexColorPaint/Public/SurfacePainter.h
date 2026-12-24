@@ -9,6 +9,12 @@ class UStaticMeshComponent;
 class UStaticMesh;
 class UTexture2D;
 
+UCLASS(Transient)
+class UVCPStrokeTarget final : public UObject
+{
+    GENERATED_BODY()
+};
+
 
 UENUM(BlueprintType)
 enum class EVCPInk : uint8 { Red, Green, Blue, Alpha UMETA(Hidden) };
@@ -35,10 +41,60 @@ enum class EVCPMaskChannel : uint8 { R, G, B, A UMETA(DisplayName="A | Restore")
 UENUM(BlueprintType)
 enum class EVCPEraseChannel : uint8 { R, G, B, A UMETA(DisplayName="A | Restore all"), Follow UMETA(DisplayName="Follow paint channel") };
 
+UENUM()
+enum class EVCPShape : uint8 { Round, Custom, Cloud };
+
+UENUM()
+enum class EVCPSource : uint8 { Auto, Gray, Alpha, Red, Green, Blue };
+
+USTRUCT()
+struct FVCPTip
+{
+    GENERATED_BODY()
+    static constexpr int Side=128;
+    UPROPERTY() TArray<uint8> Pixels;
+    bool Valid() const { return Pixels.Num()==Side*Side; }
+    float Sample(float U,float V) const
+    {
+        if(FMath::Max(FMath::Abs(U),FMath::Abs(V))>1.f)return 0;
+        float X=(U+1)*.5f*(Side-1),Y=(V+1)*.5f*(Side-1);
+        int I=FMath::Min(int(X),Side-2),J=FMath::Min(int(Y),Side-2);
+        const auto* P=Pixels.GetData()+I+J*Side;
+        return FMath::Lerp(FMath::Lerp(float(P[0]),float(P[1]),X-I),
+            FMath::Lerp(float(P[Side]),float(P[Side+1]),X-I),Y-J)/255.f;
+    }
+};
+
+USTRUCT()
+struct FVCPBrushPreset
+{
+    GENERATED_BODY()
+    UPROPERTY() FString Label;
+    UPROPERTY() TArray<uint8> Icon;
+    UPROPERTY() FString Thumbnail;
+    UPROPERTY() bool Flow=false;
+    UPROPERTY() EVCPShape Shape=EVCPShape::Round;
+    UPROPERTY() EVCPSource Source=EVCPSource::Auto;
+    UPROPERTY() FSoftObjectPath Texture;
+    UPROPERTY() float Angle=0;
+    UPROPERTY() float Aspect=1;
+    UPROPERTY() float Gain=1;
+    UPROPERTY() float Contrast=1;
+    UPROPERTY() bool FlipX=false;
+    UPROPERTY() bool FlipY=false;
+    UPROPERTY() float Radius=12;
+    UPROPERTY() float Strength=1;
+    UPROPERTY() float Falloff=0;
+};
+
 USTRUCT()
 struct FVCPSceneDab
 {
     GENERATED_BODY()
+    UPROPERTY() bool bFilterTip=false;
+    UPROPERTY() int32 TipIndex=INDEX_NONE;
+    UPROPERTY() FVector3f TipX=FVector3f::ZeroVector;
+    UPROPERTY() FVector3f TipY=FVector3f::ZeroVector;
     UPROPERTY() FVCPMark Mark;
     UPROPERTY() int32 Stroke = 0;
     UPROPERTY() int64 Batch = 0;
@@ -62,6 +118,7 @@ struct FVCPSceneLayer
     UPROPERTY() TSoftObjectPtr<UStaticMeshComponent> Target;
     UPROPERTY() TObjectPtr<UStaticMesh> Mesh;
     UPROPERTY() uint32 Hash = 0;
+    UPROPERTY() TArray<FVCPTip> Tips;
     UPROPERTY() TArray<FVCPSceneDab> Dabs;
 };
 
@@ -85,6 +142,25 @@ class VERTEXCOLORPAINT_API AVCPSurfacePainter : public AActor
     GENERATED_BODY()
 public:
     AVCPSurfacePainter();
+    UPROPERTY(EditAnywhere,Transient,Category="02 Brush")
+    EVCPShape TipShape = EVCPShape::Round;
+    UPROPERTY(EditAnywhere,Transient,Category="02 Brush")
+    TObjectPtr<UTexture2D> TipTexture = nullptr;
+    UPROPERTY(EditAnywhere,Transient,Category="02 Brush")
+    EVCPSource TipSource = EVCPSource::Auto;
+    UPROPERTY(EditAnywhere,Transient,Category="02 Brush",meta=(ClampMin="-360",ClampMax="360"))
+    float TipAngle = 0;
+    UPROPERTY(EditAnywhere,Transient,Category="02 Brush",meta=(ClampMin="0.1",ClampMax="10"))
+    float TipAspect = 1;
+    UPROPERTY(EditAnywhere,Transient,Category="02 Brush")
+    bool TipFlipX = false;
+    UPROPERTY(EditAnywhere,Transient,Category="02 Brush")
+    bool TipFlipY = false;
+    UPROPERTY(EditAnywhere,Transient,Category="02 Brush",meta=(ClampMin="0",ClampMax="4"))
+    float TipGain = 1;
+    UPROPERTY(EditAnywhere,Transient,Category="02 Brush",meta=(ClampMin="0",ClampMax="4"))
+    float TipContrast = 1;
+
 
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="01 Paint",meta=(DisplayName="Enable masks"))
     bool bEnabled = true;
@@ -110,9 +186,9 @@ public:
     }
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="02 Brush",meta=(DisplayName="Paint across meshes"))
     bool bAcrossMeshes = true;
-    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="02 Brush",meta=(DisplayName="Selected meshes only",ToolTip="Restrict painting to the picked actor or the current selection."))
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="02 Brush",meta=(DisplayName="Selected meshes only",ToolTip="Only paint the current editor selection. An empty selection blocks painting."))
     bool bSelectedOnly = false;
-    UPROPERTY(EditInstanceOnly,Transient,NonTransactional,Category="03 Data",meta=(DisplayName="Target actor (optional)",ToolTip="Pick one actor to clear or restrict painting. Leave blank for the editor selection."))
+    UPROPERTY(EditInstanceOnly,Transient,NonTransactional,Category="03 Data",meta=(DisplayName="Target actor (optional)",ToolTip="Pick one actor to clear. Leave blank for the editor selection."))
     TSoftObjectPtr<AActor> FocusModel;
     UPROPERTY(VisibleAnywhere,Transient,Category="03 Data",meta=(DisplayName="Status"))
     FString Status;
@@ -174,6 +250,11 @@ private:
     void GeometryChanged();
     void Compiled(const TArray<struct FAssetCompileData>& Assets);
     friend struct FVCPTransfers;
+    friend struct FVCPStrokeChange;
+    friend struct FVCPPanelChange;
+    TWeakObjectPtr<UObject> StrokeProxy;
+    UObject* TransactionTarget();
+    void UpdateStrokeLayer(int32 I);
     void BeforeSave(UWorld*,FObjectPreSaveContext);
     void AfterSave(UWorld*,FObjectPostSaveContext);
     void SavingActors(UWorld*);

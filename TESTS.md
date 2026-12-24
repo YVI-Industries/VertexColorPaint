@@ -1,4 +1,52 @@
-# Vertex Color Paint v0.2.2 Beta · 测试报告 / Test report
+# Vertex Color Paint v0.2.3 Beta · 测试报告 / Test report
+
+[版本说明 / Release notes](RELEASE.md) · [悬停问题 / Hover](#tooltip) · [性能 / Performance](#performance)
+
+| Win64 Editor | 全新安装 / Fresh | 覆盖 v0.2.2 / Upgrade | 重启续画 / Restart | 测试方式 / Mode |
+|---|---|---|---|---|
+| UE 5.5.4 | ✓ 3 | ✓ 2 → 5 | ✓ 5 → 8 | D3D12 offscreen |
+| UE 5.6.1 | ✓ 3 | ✓ 2 → 5 | ✓ 5 → 8 | D3D12 offscreen |
+| UE 5.8.4 | ✓ 3 | ✓ 2 → 5 | ✓ 5 → 8 | NullRHI |
+
+全新安装后确认内置资源仅有一张 512 × 512 的云雾遮罩。验证自定义贴图和云雾笔刷后，切回圆形并再次落笔。表内计数截至保存重载，不含最后一次试画。
+
+Fresh installs contain only the 512 × 512 cloud mask in Resources. After testing a custom texture and the cloud mask, we switched back to round and painted again. The table excludes that final unsaved check.
+
+数字为保存并重载关卡后的采样点数，包含擦除。使用发布 ZIP 和独立蓝图工程，在静态立方体上检查旧数据、空选拦截、选中绘制、自定义贴图切换至内置遮罩、擦除、撤销和重做。逐文件核对安装包与测试目录，三个材质资源沿用旧版。5.8 预览构建另通过 VCP.Test.Tips 预设测试。未逐版本手动验收缩略图交互、笔触像素效果或大型工程性能。
+
+Counts include erase samples after saving and reloading. Each ZIP was checked against the installed files in isolated Blueprint projects. Tests covered a static cube, retained samples, selection filtering, switching from custom to built-in alpha, erase, undo and redo. The three material assets match v0.2.2. The 5.8 preview also passed VCP.Test.Tips. Thumbnail interaction, pixel fidelity and large-scene performance were not manually verified across releases.
+
+旧版 5.5 和 5.6 在 NullRHI 创建测试关卡时崩溃，改用离屏 D3D12 完成测试。5.6 和 5.8 启动日志分别有 2 和 13 条 Condition failed，升级前后数量一致，原因未定位。各次正式验证均正常退出。
+
+Old 5.5 and 5.6 fixtures crashed during NullRHI scene setup. Both were retested offscreen with D3D12. Startup logged 2 and 13 Condition failed messages on 5.6 and 5.8 respectively, unchanged from the previous build. Their cause remains unconfirmed. All final checks exited successfully.
+
+## 跨模型撤销 / Cross-mesh undo
+
+UE 5.5.4、5.6.1、5.8.4 Win64 离屏测试覆盖以下操作。先画 A 一笔，再画 B 两笔，第三次撤销回到 A。验证一笔跨模型、绘制和擦除交替、原生及面板各连续撤销和重做 50 笔、超出上限保护、分支重画、主动垃圾回收、云雾笔刷以及保存重开。用采样点计数及未改动模型的材质实例身份做断言。未进行逐像素比对。
+
+Offscreen checks on all three versions included A → B → B, a shared drag, alternating paint and erase, 50 editor and panel undo/redo steps, the boundary, branching, garbage collection, cloud tips and save/reload. Assertions checked sample counts and the unchanged model's material instance identity. Pixel equality was not tested.
+
+UE 5.8.4 D3D12 离屏，两个立方体，2 cm 圆形笔刷，连续 50 次原生撤销。上个候选包耗时中位数 38.83 ms，新包 0.16 ms。仅计 UE 内部撤销命令调用，在大型关卡、页缓存失效或超大笔刷下耗时可能增加。
+
+UE 5.8.4 D3D12 offscreen, two cubes, 2 cm round tip, 50 editor undo commands. Median command time fell from 38.83 ms on the previous candidate to 0.16 ms. This measures command calls only. Larger scenes, cache misses or large brushes can cost more.
+
+## 上一候选版起笔性能 / Previous candidate stroke latency
+
+UE 5.8.4 Win64、D3D12 离屏、单个立方体、圆形笔刷半径 1 cm。每档交替绘制、擦除各 12 次，取中位数。通过 UE Python 在编辑器撤销事务中计时，分别测量首个 PaintRay 调用和事务结束。采样点数为各档结束时的累计数量。
+
+UE 5.8.4 Win64, D3D12 offscreen, one cube and a 1 cm round brush. Medians of 12 paint and 12 erase strokes per group. UE Python measured the first PaintRay call and closing the editor transaction. Sample counts are totals at the end of each group.
+
+| 采样点 / Samples | 绘制 / Paint (ms) | 擦除 / Erase (ms) | 绘制松手 / Paint end (ms) |
+|---|---|---|---|
+| 99 | 2.397 → 0.038 | 2.422 → 0.036 | 2.391 → 0.001 |
+| 1,195 | 13.013 → 0.044 | 12.979 → 0.042 | 13.032 → 0.001 |
+| 6,291 | 62.240 → 0.038 | 62.266 → 0.037 | 62.069 → 0.001 |
+
+仅比较同一候选版修改前后的 CPU 调用，不代表整帧耗时。三个引擎版本均额外验证了跨两个模型绘制、反复原生撤销和重做、面板撤销后续画、撤回新笔迹后恢复原重做记录，以及保存重载。
+
+These CPU timings compare two builds of the same candidate. Full viewport frames were outside the measurement. All three engines also passed an offscreen two-mesh test for repeated editor undo/redo, painting after panel undo, restoring the redo branch, saving and reloading.
+
+## Historical results · Vertex Color Paint v0.2.2 Beta · 测试报告 / Test report
 
 [中文说明](README.zh-CN.md) · [English](README.md) · [版本说明 / Release notes](RELEASE.md) · [悬停问题 / Hover](#tooltip) · [性能 / Performance](#performance)
 

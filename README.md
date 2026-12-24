@@ -2,17 +2,17 @@
 
 **English** · [简体中文](README.zh-CN.md) · [User guide](docs/GUIDE.md) · [Design decisions](docs/DESIGN.md) · [References](docs/REFERENCES.md) · [Test results](TESTS.md)
 
-## Download for Windows · V0.2.2 Beta
+## Download for Windows · V0.2.3 Beta
 
 **Choose the row matching your UE version.** Works with Blueprint projects. No Visual Studio or build script required.
 
 | Your UE version | Windows 64-bit editor |
 |---|---|
-| UE 5.8.4 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.8.4-Win64.zip)** |
-| UE 5.6.1 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.6.1-Win64.zip)** |
-| UE 5.5.4 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.2-beta/VertexColorPaint-v0.2.2-beta-UE5.5.4-Win64.zip)** |
+| UE 5.8.4 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.3-beta/VertexColorPaint-v0.2.3-beta-UE5.8.4-Win64.zip)** |
+| UE 5.6.1 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.3-beta/VertexColorPaint-v0.2.3-beta-UE5.6.1-Win64.zip)** |
+| UE 5.5.4 | **[⬇ Download plugin · ZIP](https://github.com/YVI-Industries/VertexColorPaint/releases/download/v0.2.3-beta/VertexColorPaint-v0.2.3-beta-UE5.5.4-Win64.zip)** |
 
-**New in this release**　[Material Mixer](docs/GUIDE.md#mixer) supports a base plus R, G and B overlays. Paint can move with actors between ordinary sublevels.
+**New in this release**　Custom tips, personal presets and 50-stroke undo across meshes. Faster stroke starts and undo, plus a fix for selected-only painting.
 
 [Changes and upgrade guide](RELEASE.md) · [Tests and open issues](TESTS.md) · [Thumbnail hover workaround](TESTS.md#tooltip)
 
@@ -28,9 +28,24 @@
 >
 > If you have `VertexColorPaint-main.zip`, you have the source. To start painting, download your version above.
 
+## Brush tools · v0.2.3 Beta
+
+<table>
+<tr>
+<td width="40%" valign="top"><a href="docs/brush-panel-023-en.png"><img src="docs/brush-panel-023-en.png" width="350" alt="English brush panel guide with Alpha Settings expanded"></a></td>
+<td valign="top">
+<p><strong>Paint with a texture</strong><br>Choose the circle for a round brush or the checkerboard for the cloud mask. Drop a transparent PNG or grayscale texture into Custom texture to use your own tip.</p>
+<p><strong>Adjust the alpha</strong><br>Open Alpha Settings to pick a channel, rotate or mirror the tip, stretch it, and adjust intensity and contrast.</p>
+<p><strong>Save a favorite brush</strong><br>Name the preset and save it. Click its thumbnail to recall the tip, radius, strength, falloff and flow.</p>
+<p><strong>Undo across meshes</strong><br>Paint rock A once and rock B twice. Undo three times to restore both rocks. Each drag counts once, even across meshes. You can undo the last 50 strokes.</p>
+<p><a href="docs/GUIDE.md#tips">Brush guide</a> · <a href="docs/brush-panel-023-en.png">Full-size panel guide</a></p>
+</td>
+</tr>
+</table>
+
 [YUCHEN VIRTUAL INDUSTRIES](https://github.com/YVI-Industries) · [MIT License](LICENSE)
 
-**V0.2.2 Beta** · Paint independent material masks on static meshes in UE5, including Nanite meshes. No dedicated paint UVs, extra vertices or virtual textures required.
+**V0.2.3 Beta** · Paint independent material masks on static meshes in UE5, including Nanite meshes. No dedicated paint UVs, extra vertices or virtual textures required.
 
 ![Concept diagram showing one shared mesh and material with different masks on two components.](docs/workflow.svg)
 
